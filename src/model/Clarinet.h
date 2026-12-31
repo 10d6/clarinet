@@ -1,0 +1,58 @@
+// One clarinet and its player, from the breath to the pressure 1 m away.
+//
+//   Note -> Tube (reed and air column) -> the open holes and the bell, down to
+//           (at least 88.2 kHz)            the output's rate
+#pragma once
+
+#include <vector>
+
+#include "Player.h"
+#include "Tube.h"
+
+namespace clarinet {
+
+class Clarinet {
+ public:
+  static constexpr double kLeastRate = 88000;   // of the tube: see docs/PLAN.md
+
+  // The only call that allocates.
+  void prepare(double outputRate, double leastRate = kLeastRate);
+  int factor() const { return times; }                    // the tube's rate over the output's
+  int latency() const { return times > 1 ? kReach : 0; }  // in output samples
+
+  // From silence. midi, the note that sounds: see `playable`. loudness: 0 pp, 0.5 mf, 1 ff.
+  // ratio: how far the pitch is from the fingering's own.
+  void start(int instrument, int midi, double loudness, double ratio = 1, const Style& style = {}, std::uint32_t seed = 1);
+  // While it sounds: reached over `seconds`.
+  void moveTo(double loudness, double ratio, double seconds);
+  void setNoise(double amount) { tube.setNoise(amount); }
+  void stop(double seconds) { note.stop(seconds); }
+  bool blowing() const { return alive && note.blowing(); }
+  // False once a stopped note has rung out, and before the first.
+  bool sounding() const { return alive; }
+
+  // Pressure at 1 m, Pa.
+  void render(float* out, int frames);
+
+ private:
+  static constexpr int kReach = 20;        // output samples to each side of the filter that lowers the rate
+  void hearFrom(const AirColumn& column);
+  double rate = 48000;
+  int times = 2;
+  Note note;
+  Tube tube;
+  bool alive = false;
+  double ratioNow = 1, ratioGoal = 1;
+  int ratioSteps = 0;
+  unsigned steps = 0;
+  bool retune = false;
+  std::vector<float> lower, holes, outside, past;   // the filters' last taps come first
+  int size = 0, at = 0;
+  float wave[Tube::kStep] = {};
+  int used = Tube::kStep;
+  int quiet = 0;                            // output samples since anything was heard
+  double x1 = 0, x2 = 0, y1 = 0, y2 = 0;   // the high-pass that removes the steady part
+  double b0 = 1, a1 = 0, a2 = 0;
+};
+
+}  // namespace clarinet
