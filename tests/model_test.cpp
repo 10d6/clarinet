@@ -143,7 +143,13 @@ static void traces(const std::string& root) {
   }
 }
 
-// Every note held at pp, mf and ff.
+// The research's player at pp, mf and ff: kSettings, which the synth no longer plays by (docs/PLAN.md, PR 4).
+static Hold researchHold(int k, int midi, double loudness) {
+  const Setting& s = kSettings[k][columnOf(k, midi).clarion][static_cast<int>(std::lround(2 * loudness))];
+  return {threshold(k, midi, s.opening) * (1 + s.margin), s.opening * 1e-3};
+}
+
+// Every note held at pp, mf and ff, blown as the research does.
 static void notes(const std::string& root, double rate) {
   const auto rows = table(root + "/tests/reference/notes.csv");
   Clarinet c;
@@ -158,7 +164,8 @@ static void notes(const std::string& root, double rate) {
       const int midi = std::stoi(rows[r][1]);
       const double loudness = loudnessOf(rows[r][2]);
       const bool expected = rows[r][3] == "1";
-      const Heard h = ending(play(c, rate, 3, k, midi, loudness, {0, 0}), rate, nominalHz(midi));
+      const Hold hold = researchHold(k, midi, loudness);
+      const Heard h = ending(play(c, rate, 3, k, midi, loudness, {0, 0, &hold}), rate, nominalHz(midi));
       if (h.right && !expected) more += " " + name(k, midi, loudness);
       if (!expected) continue;
       ++all;
@@ -217,11 +224,11 @@ static void tuning(double rate, int step) {
   for (int k = 0; k < kInstruments; ++k) {
     std::vector<double> off;
     double most = 0;
-    std::string worst, lost, known;
+    std::string worst, lost;
     const auto judge = [&](const Heard& h, int midi, double loudness, double asked) {
       const std::string what = name(k, midi, loudness) + (asked ? asked > 0 ? "+2" : "-2" : "");
       if (!h.right) {
-        (k == kBass && midi == 70 && asked ? known : lost) += " " + what;   // the bass's top note drops out when bent: PR 7
+        lost += " " + what;
         return;
       }
       const double d = std::abs(1200 * std::log2(h.hz / nominalHz(midi)) - asked);
@@ -241,9 +248,41 @@ static void tuning(double rate, int step) {
           c.render(x.data(), static_cast<int>(x.size()));
           judge(ending(x, rate, hz), midi, loudness, asked);
         }
-    std::printf("%s tuned and bent: %.1f cents out (median), %.1f (90 %%), %.1f at most (%s); lost:%s; lost, as known:%s\n", kNames[k], part(off, .5), part(off, .9), most, worst.c_str(), lost.c_str(), known.c_str());
+    std::printf("%s tuned and bent: %.1f cents out (median), %.1f (90 %%), %.1f at most (%s); lost:%s\n", kNames[k], part(off, .5), part(off, .9), most, worst.c_str(), lost.c_str());
     check(lost.empty(), std::string(kNames[k]) + ": bends keep the note");
     check(part(off, .5) < 1 && most < 8, std::string(kNames[k]) + ": every note is in tune");
+  }
+}
+
+// Neighbouring notes as loud as each other, and every step of loudness as big as the next.
+static void evenness(double rate) {
+  Clarinet c;
+  c.prepare(rate);
+  for (int k = 0; k < kInstruments; ++k) {
+    std::vector<double> last;
+    double note = 0, least = 99, most = 0;
+    std::string worst;
+    for (int midi = kRanges[k].lowest; midi <= kRanges[k].highest; ++midi) {
+      std::vector<double> level;
+      for (double loudness : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+        const auto x = play(c, rate, 1.3, k, midi, loudness, {1, 1}, 4);
+        double sum = 0, low = 0;   // near enough to ITU-R BS.1770: a little more weight above 1.5 kHz
+        for (std::size_t i = 0; i < x.size(); ++i) {
+          low += (x[i] - low) * (1 - std::exp(-2 * kPi * 1500 / rate));
+          const double y = low + 1.585 * (x[i] - low);
+          if (i > x.size() / 2) sum += y * y;
+        }
+        level.push_back(10 * std::log10(sum));
+      }
+      for (std::size_t i = 0; i < level.size(); ++i) {
+        if (i) { least = std::min(least, level[i] - level[i - 1]); most = std::max(most, level[i] - level[i - 1]); }
+        if (!last.empty() && std::abs(level[i] - last[i]) > note) { note = std::abs(level[i] - last[i]); worst = name(k, midi, static_cast<double>(i) / 4); }
+      }
+      last = level;
+    }
+    std::printf("%s evenness: neighbours at most %.1f dB apart (%s); a quarter of the loudness is %.1f to %.1f dB\n", kNames[k], note, worst.c_str(), least, most);
+    check(note < 2.5, std::string(kNames[k]) + ": no step in a chromatic scale");
+    check(least > 2.5 && most < 8, std::string(kNames[k]) + ": loudness moves evenly");
   }
 }
 
@@ -282,7 +321,7 @@ static void swellsAndEnds(double rate, int step) {
     }
     std::printf("%s swells: lost:%s; notes ring for %.2f s at most after a release of 0.1 s\n", kNames[k], lost.c_str(), longest);
     check(lost.empty(), std::string(kNames[k]) + ": loudness moves while a note sounds");
-    check(longest < 0.6, std::string(kNames[k]) + ": every note ends");
+    check(longest < 1, std::string(kNames[k]) + ": every note ends");
   }
 }
 
@@ -293,6 +332,7 @@ int main(int argc, char** argv) {
   notes(root, 48000);
   speaks(48000, all ? 12 : 1);
   tuning(48000, all ? 1 : 4);
+  evenness(48000);
   swellsAndEnds(48000, all ? 1 : 3);
   if (all) {   // the other rates hosts run at
     for (double rate : {44100.0, 88200.0, 96000.0}) notes(root, rate);

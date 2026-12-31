@@ -9,8 +9,8 @@ to play. PRs 3 to 9 each end in a round of listening.
 |---|---|---|
 | **1. Identity, tables, references** (done) | Scaffold, `synth.json`. `tools/tables.py` writes the 100 air columns, their radiation, the reeds, the breath thresholds and the player's settings as C++ tables, and what the research model plays as numbers | The tables regenerate identically; CI passes |
 | **2. The clarinet in C++** (done) | Reed, air column and radiation in `src/model/`, without synthkit. All three instruments | Six traces match the research; every note that speaks there speaks here on many random starts; rate, filter length and SIMD are chosen; speed is measured natively and in the browser |
-| **3. First playable clarinet: B♭ and A** (this one; the bass came along) | Separate tongued notes with releases. Loudness from breath (CC 2), expression (CC 11), mod wheel or a knob; velocity sets the tonguing. Every note in tune, with scales, A4 and bend. The top notes' starts fixed | It plays in the preview; every note speaks and every note stops. *Listening* |
-| **4. Even across the break** | One smooth set of settings from low register to clarion, replacing two sets that meet at B♭4–B4. A loudness control that does something over its whole travel | No audible step in a chromatic scale at any loudness, beyond a real clarinet's. *Listening* |
+| **3. First playable clarinet: B♭ and A** (done; the bass came along) | Separate tongued notes with releases. Loudness from breath (CC 2), expression (CC 11), mod wheel or a knob; velocity sets the tonguing. Every note in tune, with scales, A4 and bend. The top notes' starts fixed | It plays in the preview; every note speaks and every note stops. *Listening* |
+| **4. Even across the break** (this one) | One smooth set of settings from low register to clarion, replacing two sets that meet at B♭4–B4. A loudness control that does something over its whole travel | No audible step in a chromatic scale at any loudness, beyond a real clarinet's. *Listening* |
 | **5. Slurs and legato** | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
 | **6. A living note** | Wander, lip bend, optional vibrato (off by default), tongue styles from legato to staccato | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
 | **7. The bass** | Its own reed, settings, loudness and starts, and its top two notes | All 34 notes speak at every loudness, or the range stops where they do. *Listening* |
@@ -85,17 +85,18 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 
 ### 7. The bass
 - Twice the filter length: about 1.5 times the cost of the B♭.
-- **It has little loudness range:** 9 dB from pp to ff in the low register, 4.5 in the clarion,
-  against 20 and 17 on the B♭. Look for more before calling it done.
-- B5 and C6 speak since PR 3, but at one loudness, a little loud, and C6 (key B♭4) starts with a spike of about twice its
-  held level sometimes finds its pitch only after a third of a second, and drops out when bent down 2 semitones (`tests/model_test.cpp` lets it, for now). Real basses have a second register hole; try that.
+- Its loudness range came with PR 4: 18 dB, evenly spread. In the clarion the reed itself gives only half of that;
+  the rest is turned down.
+- B5 and C6 speak since PR 3, and hold when bent since PR 4, but are blown the same at every loudness, so only their level changes, not their tone.
+  Hard-tongued they start with a spike, and sometimes find their pitch only after a third of a second. Real basses have a second
+  register hole; try that.
 - Its low notes take about 0.1 s to build up. No bass's attack has been measured to compare.
 
 ### 8. Tone
 - **2nd harmonic:** 8 to 19 dB too strong on low notes. It isn't the reed (ten changes
   tried). Check the open holes against UNSW's measured B♭ curves, note by note.
-- **Loud clarion:** 10 to 15 dB too bright above 1 kHz, but TinySOL and Iowa themselves
-  differ by 11 to 12. The owner hasn't commented on it: ask in PR 3's listening.
+- **Loud clarion:** mostly cured in PR 4, by other settings. What is left is for the ear. After PR 3 the owner wasn't sure about the tone.
+- **The bass above 5 kHz** is still 10 to 14 dB too bright from mf up.
 - Prototype in instrument-research, then port. New tables replace numbers, not code.
 - **Set a limit on this.** If the holes don't yield, use a correction filter per note, as
   the horn does, and move on.
@@ -249,9 +250,29 @@ column (bass 16), the research's own suggestion.
   5×. The horn managed 11 and 2.2, the flute 19 and 5. Eight at ff push the limiter by 9 dB: for PRs 10 and 11.
 - **Loudness is still very uneven** (PR 4): at ff the B♭'s notes span 17 dB, the top ones loudest.
 
+## Learned in PR 4
+
+- **The research blows the loud clarion the wrong way:** at twice its threshold, with the lips half open. That gives 5 to 15 kHz at
+  −12 dB, where TinySOL has −34 and Iowa −42. Lips wide open (1.05 mm) and 18 % over the threshold give −49, nearly the same level, and
+  1 to 5 kHz between the two recordings. Above about 25 % over, the highs jump by 20 dB or more. So loud is wide lips, not hard blowing, on every note.
+  A player finds the same: loosening the lip changes the level more than blowing harder (Almeida et al. 2013, the research's CL1).
+- **One set of settings then serves the whole range** (`kEffort` in `Player.h`), blended over 8 semitones at the break.
+- **Every note is as loud as its neighbours:** within 0.5 dB, at nine loudnesses, on all three instruments, by ITU-R BS.1770's weighting. It was up to 8.
+  `tools/even.cpp` measures the model and writes `Loudness.h`: for each note, how hard to play for each loudness, and a gain.
+- **Equal steps of Dynamics sound equal:** an eighth of its travel is 2.1 to 3 dB everywhere. From pp to ff is 21 dB on the B♭ and A, 18 on the bass.
+  TinySOL has about 25, Iowa 14 to 16.
+- **What is reed and what is gain.** The B♭'s low register plays all 21 dB itself. Its clarion can't play as softly and is turned down by 4 to 7 dB at
+  pp; the bass's by 8 to 13. A fixed gain per note, up to about 10 dB, does the rest.
+- **How much louder high notes should be is a choice:** 5 dB from the lowest to the highest, about TinySOL's balance. Iowa's
+  clarion stands out 8 to 10. `kAims` in `tools/even.cpp`.
+- **The B♭'s top note sags in level as it is played harder,** in the middle of its range. The gain covers it.
+- **The hardest tongue is gentler,** since soft low notes jumped to seven times their level. A♯4 still jumps to five.
+- **Tuning got better too:** 3.5 cents out at most.
+
 ## Listening log
 
 | Round | The owner heard | What was measured | Change |
 |---|---|---|---|
 | Research 1, first sound | "Sounds like a good start!" | | |
 | Research 2, slurs and a tune | Ready to move on to the synth | | This synth |
+| PR 3 | "The loudness is an issue on the high notes for sure. I'm not sure about the tone." | At ff the B♭'s notes spanned 17 dB, the top loudest, and its loud clarion had 22 dB more above 5 kHz than the brighter recording | PR 4: every note as loud as its neighbours, and high notes blown differently |

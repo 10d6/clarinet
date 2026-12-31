@@ -56,8 +56,8 @@ struct ClarinetSynth : Synth {
   std::unique_ptr<Voice> makeVoice() override { return std::make_unique<Player>(*this); }
 };
 
-// Sound pressure at 1 m to the output: held notes peak below -3 dBFS, hard ff attacks a little over. The bass is brought up to the others.
-static constexpr float kOutputPerPascal[clarinet::kInstruments] = {0.25f, 0.25f, 0.4f};
+// Sound pressure at 1 m to the output: held ff notes peak at -3 to -9 dBFS. Loudness.h has made the instruments equally loud.
+static constexpr float kOutputPerPascal = 0.36f;
 static constexpr float kHandOver = 0.04f;   // s: how long a replaced note takes to go
 
 void Player::prepare(const PrepareInfo& info) {
@@ -118,7 +118,7 @@ void Player::render(VoiceContext& ctx, Buffer& out) {
       style.tongue = a < 0.5 ? 2 * a : a + 0.5;   // breathed, as the research tongues, hard
       style.noise = 1;
       now.clarinet.start(kind, note, loudness, ratio, style, static_cast<std::uint32_t>(rng().uniform() * 2147483648.0));
-      now.gain = kOutputPerPascal[kind];
+      now.gain = kOutputPerPascal;
       now.fade = 0;
     }
   } else if (playing >= 0) {

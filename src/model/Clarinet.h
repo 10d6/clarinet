@@ -50,6 +50,7 @@ class Clarinet {
   int size = 0, at = 0;
   float wave[Tube::kStep] = {};
   int used = Tube::kStep;
+  double gain = 1, gainStep = 0;            // now, and by how much it moves per output sample
   int quiet = 0;                            // output samples since anything was heard
   double x1 = 0, x2 = 0, y1 = 0, y2 = 0;   // the high-pass that removes the steady part
   double b0 = 1, a1 = 0, a2 = 0;
