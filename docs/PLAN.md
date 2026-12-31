@@ -10,11 +10,11 @@ to play. PRs 3 to 9 each end in a round of listening.
 | **1. Identity, tables, references** (done) | Scaffold, `synth.json`. `tools/tables.py` writes the 100 air columns, their radiation, the reeds, the breath thresholds and the player's settings as C++ tables, and what the research model plays as numbers | The tables regenerate identically; CI passes |
 | **2. The clarinet in C++** (done) | Reed, air column and radiation in `src/model/`, without synthkit. All three instruments | Six traces match the research; every note that speaks there speaks here on many random starts; rate, filter length and SIMD are chosen; speed is measured natively and in the browser |
 | **3. First playable clarinet: B♭ and A** (done; the bass came along) | Separate tongued notes with releases. Loudness from breath (CC 2), expression (CC 11), mod wheel or a knob; velocity sets the tonguing. Every note in tune, with scales, A4 and bend. The top notes' starts fixed | It plays in the preview; every note speaks and every note stops. *Listening* |
-| **4. Even across the break** (this one) | One smooth set of settings from low register to clarion, replacing two sets that meet at B♭4–B4. A loudness control that does something over its whole travel | No audible step in a chromatic scale at any loudness, beyond a real clarinet's. *Listening* |
-| **5. Slurs and legato** | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
-| **6. A living note** | Wander, lip bend, optional vibrato (off by default), tongue styles from legato to staccato | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
-| **7. The bass** | Its own reed, settings, loudness and starts, and its top two notes | All 34 notes speak at every loudness, or the range stops where they do. *Listening* |
-| **8. Tone** | The B♭'s 2nd harmonic on low notes, its bright loud clarion, the bass's 3–6 kHz. Time-limited (below) | Low notes' 2nd harmonic within about 5 dB of the recordings; clarion at ff within about 5 dB above 1 kHz; PR 2–7 checks still pass. *Listening* |
+| **4. Even across the break** (done) | One smooth set of settings from low register to clarion, replacing two sets that meet at B♭4–B4. A loudness control that does something over its whole travel | No audible step in a chromatic scale at any loudness, beyond a real clarinet's. *Listening* |
+| **5. Tone** (this one; was PR 8, moved up after the owner's A/B listening) | The ring at 3 to 4 kHz, hollower low notes, the bass's upper range | From 1 to 6.5 kHz, no lasting lean against two real clarinets at mf and ff; PR 2–4 checks still pass. *Listening* |
+| **6. Slurs and legato** | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
+| **7. A living note** | Wander, lip bend, optional vibrato (off by default), tongue styles from legato to staccato | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
+| **8. The bass** | Its own reed, settings, loudness and starts, and its top two notes | All 34 notes speak at every loudness, or the range stops where they do. *Listening* |
 | **9. The high register** | Written C♯6 to G6. Research first, then port. The least certain PR | The new notes speak and slur to their neighbours, or the PR is dropped and the range stays. *Listening* |
 | **10. Room, page, presets** | synthkit's reverb and EQ, final layout, solo and section presets. In Poly each voice is another player, slightly different | Presets pass `--check` |
 | **11. Performance and v0.1.0** | Worst case in the browser, the voice limit, Ableton Live 11 | Tagged release |
@@ -68,7 +68,14 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
   about 3 dB louder in TinySOL, 8 to 10 in Iowa. Choose by ear.
 - Remap loudness so that equal steps of the control sound about equal.
 
-### 5. Slurs and legato
+### 5. Tone
+- Done outside the tube, in `src/model/Tone.h`, so that starts, tuning and loudness stay as they were. See "Learned in PR 5".
+- Left over: G5's 2nd harmonic is as strong as its 1st, where the recordings' is 15 to 21 dB weaker. The clarion is about 8 dB
+  short above 2 kHz at mf and 14 dB over at pp.
+- If it is ever worth doing in the tube itself: a mouthpiece with a chamber, in instrument-research's `clarinet_bore.py`, and the open
+  holes checked against UNSW's measured B♭ curves.
+
+### 6. Slurs and legato
 - Run both air columns for 12 ms and mix what comes back. `Tube` has one filter so far, and `Clarinet` one for the holes: both need a second. Don't reset the reed.
   Each fingering radiates through its own filter.
 - Down over the break the breath dips 90 % for 60 ms. In the research that fixed all 54 cases.
@@ -76,14 +83,14 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
   test for later PRs. The research's one known B♭ miss is G5→C5 at ff.
 - Glide runs the fingers through the notes in between, as on the flute.
 
-### 6. A living note
+### 7. A living note
 - Recorded clarinets are very steady: 0.1 to 0.5 cents of slow movement. Start small.
 - Clarinettists rarely use vibrato in classical playing, so its default is off. No
   recording of one has been measured, so it is a design, not a match.
 - Lip bend is lip pressure and breath together; the table's speed is the fallback that is known to work.
 - Players' releases: about 44 ms for portato, 82 to 152 for staccato.
 
-### 7. The bass
+### 8. The bass
 - Twice the filter length: about 1.5 times the cost of the B♭.
 - Its loudness range came with PR 4: 18 dB, evenly spread. In the clarion the reed itself gives only half of that;
   the rest is turned down.
@@ -91,15 +98,6 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
   Hard-tongued they start with a spike, and sometimes find their pitch only after a third of a second. C6 drops out when bent down 2 semitones (`tests/model_test.cpp` lets it, for now). Real basses have a second
   register hole; try that.
 - Its low notes take about 0.1 s to build up. No bass's attack has been measured to compare.
-
-### 8. Tone
-- **2nd harmonic:** 8 to 19 dB too strong on low notes. It isn't the reed (ten changes
-  tried). Check the open holes against UNSW's measured B♭ curves, note by note.
-- **Loud clarion:** mostly cured in PR 4, by other settings. What is left is for the ear. After PR 3 the owner wasn't sure about the tone.
-- **The bass above 5 kHz** is still 10 to 14 dB too bright from mf up.
-- Prototype in instrument-research, then port. New tables replace numbers, not code.
-- **Set a limit on this.** If the holes don't yield, use a correction filter per note, as
-  the horn does, and move on.
 
 ### 9. The high register
 - The model stops at written C6. Real players go on to G6 and beyond, and Iowa's B♭
@@ -112,7 +110,8 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
   for a synth, and a fast C++ model makes refits quicker.
 - **The break before slurs:** slurs cross it, so its settings should be final first.
 - **B♭ and A before the bass:** they share everything but the air column.
-- PRs 7, 8 and 9 don't depend on each other and can swap. Any of them can come after v0.1.0.
+- **Tone before slurs after all:** the owner's A/B listening pointed at it, and it doesn't touch the reed.
+- PRs 8 and 9 don't depend on each other and can swap. Either can come after v0.1.0.
 
 ## Known before starting
 
@@ -164,7 +163,7 @@ column (bass 16), the research's own suggestion.
 
 - **One synth for all three clarinets,** chosen in the patch.
 - **Name** Clarinet, id `clarinet`, plugin code `Clar`, vendor code `Tend`. Permanent once released.
-- **Legato by default** (from PR 5), then Mono (every note tongued) and Poly (a section).
+- **Legato by default** (from PR 6), then Mono (every note tongued) and Poly (a section).
 - **No sustain pedal and no kit envelope:** the player's breath holds and shapes the note.
 - **Transpose, scale and interval on; counter and echo off,** as in the sister synths.
 - **SIMD on.** PR 2 confirms it in Chromium.
@@ -274,8 +273,23 @@ column (bass 16), the research's own suggestion.
   the search's upper limit for its threshold, so at ff it was blown far too hard: 9 dB louder than its neighbours before the gain, its 5th to 8th
   harmonics 18 to 29 dB above the recording's. `threshold` now bridges such gaps, and that note's lips stay within 0.75 mm.
 - **The top four notes are blown at most 11 % over their threshold:** above that G5 and A5 turn harsh all at once.
-- **G5 has as much 2nd harmonic as 1st;** Iowa's has 15 to 21 dB less. For PR 8.
+- **G5 has as much 2nd harmonic as 1st;** Iowa's has 15 to 21 dB less. Still so after PR 5.
 - **Tuning got better too:** 2.5 cents out at most.
+
+## Learned in PR 5
+
+- **The real B♭ rings at 3 to 4 kHz, at the same place on every note.** Fitted separately in four parts of the range, the
+  difference from the model came out the same each time: nothing below 2 kHz, a hump of 13 to 23 dB at 3.5 kHz, then 10 to 20 dB more on top.
+  TinySOL's clarinet and Iowa's, two players in two rooms, give the same curve, and one fitted to either suits the other as well. So it is the
+  clarinet. Probably the mouthpiece: the model's is a plain cylinder, without a chamber.
+- **The bass has its own,** 8 dB at 1.4 to 2.6 kHz, with less above 3.5 kHz, the same in both registers. From one bass only. It cures the excess above 5 kHz.
+- **Low notes are hollower than the model's:** their 2nd harmonic is weaker by 6 dB on the lowest and 14 to 18 from G♯3 up, in both recordings, and their
+  4th by about 7. The clarion needs none of that.
+- **Even harmonics are thinned with a delay of half a period,** at which the odd ones cancel. It follows bends exactly, as a filter per note would not.
+- **Before and after,** B♭ from 1 to 6.5 kHz against both recordings, the middle of the differences: low register at mf from about +6 dB to 0. At ff all registers are
+  within 1 to 6 dB. Single harmonics still differ by 6 to 9 dB (typically), which is also about how far the two real clarinets are from each other's fit.
+- **Breath noise is down to a fifth of the research's.** The ring lifts it by 14 dB, and now it matches Iowa's at mf and ff.
+- **Costs next to nothing:** three EQ bands and a short delay line at the output's rate.
 
 ## Listening log
 
@@ -285,3 +299,4 @@ column (bass 16), the research's own suggestion.
 | Research 2, slurs and a tune | Ready to move on to the synth | | This synth |
 | PR 3 | "The loudness is an issue on the high notes for sure. I'm not sure about the tone." | At ff the B♭'s notes spanned 17 dB, the top loudest, and its loud clarion had 22 dB more above 5 kHz than the brighter recording | PR 4: every note as loud as its neighbours, and high notes blown differently |
 | PR 4, first try | "Some kind of distortion on the attack for G#4." "A# sounds pretty squeaky." Asked for A/B comparisons in different ranges | A burst of noise as soft notes start; the top note overblown at ff | Both mended in PR 4. A page of real and model notes, side by side, for the next round |
+| PR 4, A/B page | "Very close: without a recent real reference, I might not be able to tell." D3 lacks "upper frequency buzziness". G♯4 and A♯4: the real one is "whistly hollow", "like a ring at a particular frequency band". A♯5 very close | A hump at 3 to 4 kHz on every real note, and weaker even harmonics on low ones | PR 5 |

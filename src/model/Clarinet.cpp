@@ -15,6 +15,7 @@ void Clarinet::prepare(double outputRate, double leastRate) {
   times = std::clamp(static_cast<int>(std::ceil(leastRate / outputRate - 1e-6)), 1, 4);
   const double fast = rate * times;
   tube.prepare(fast);
+  tone.prepare(rate);
   note.setRate(fast / Tube::kStep);
 
   // Low-pass, for taking every `times`th sample.
@@ -53,8 +54,10 @@ void Clarinet::hearFrom(const AirColumn& column) {
     for (int i = 0; i < n; ++i) outside[static_cast<std::size_t>(i) + j] += holes[static_cast<std::size_t>(i)] * lower[j];
 }
 
-void Clarinet::start(int instrument, int midi, double loudness, double ratio, const Style& style, std::uint32_t seed) {
-  if (!playable(instrument, midi)) return;
+void Clarinet::start(int instrument_, int midi_, double loudness, double ratio, const Style& style, std::uint32_t seed) {
+  if (!playable(instrument_, midi_)) return;
+  instrument = instrument_;
+  midi = midi_;
   const AirColumn& column = columnOf(instrument, midi);
   ratioNow = ratioGoal = ratio;
   ratioSteps = 0;
@@ -67,6 +70,9 @@ void Clarinet::start(int instrument, int midi, double loudness, double ratio, co
   gainStep = 0;
   tube.setNoise(style.noise);
   hearFrom(column);
+  toned = style.tone;
+  hzNow = hzGoal = soundingHz(instrument, midi, ratio, loudness);
+  tone.start(instrument, midi, hzNow);
   std::fill(past.begin(), past.end(), 0.f);
   at = 0;
   used = Tube::kStep;
@@ -78,8 +84,10 @@ void Clarinet::start(int instrument, int midi, double loudness, double ratio, co
 void Clarinet::moveTo(double loudness, double ratio, double seconds) {
   if (!alive) return;
   note.moveTo(loudness, seconds);
-  if (ratio == ratioGoal) return;
+  const double hz = soundingHz(instrument, midi, ratio, loudness);
+  if (ratio == ratioGoal && hz == hzGoal) return;
   ratioGoal = ratio;
+  hzGoal = hz;
   ratioSteps = std::max(static_cast<int>(std::lround(seconds * tube.sampleRate() / Tube::kStep)), 1);
 }
 
@@ -89,6 +97,8 @@ void Clarinet::render(float* out, int frames) {
     for (int k = 0; k < times; ++k) {
       if (used == Tube::kStep) {
         if (ratioSteps > 0) {
+          hzNow += (hzGoal - hzNow) / ratioSteps;
+          tone.setPitch(hzNow);
           ratioNow += (ratioGoal - ratioNow) / ratioSteps--;
           retune = true;
         }
@@ -105,8 +115,9 @@ void Clarinet::render(float* out, int frames) {
       if (++at == size) at = 0;
     }
     const double x = dot(outside.data(), past.data() + at, size);
-    const double y = b0 * (x - 2 * x1 + x2) - a1 * y1 - a2 * y2;
+    double y = b0 * (x - 2 * x1 + x2) - a1 * y1 - a2 * y2;
     x2 = x1; x1 = x; y2 = y1; y1 = y;
+    if (toned) y = tone.process(y);
     gain += gainStep;
     out[i] = static_cast<float>(y * gain);
     quiet = std::abs(y) < kRungOut ? quiet + 1 : 0;

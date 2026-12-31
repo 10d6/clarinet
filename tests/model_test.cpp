@@ -169,7 +169,7 @@ static void notes(const std::string& root, double rate) {
       const double loudness = loudnessOf(rows[r][2]);
       const bool expected = rows[r][3] == "1";
       const Hold hold = researchHold(k, midi, loudness);
-      const Heard h = ending(play(c, rate, 3, k, midi, loudness, {0, 0, &hold}), rate, nominalHz(midi));
+      const Heard h = ending(play(c, rate, 3, k, midi, loudness, {0, 0, false, &hold}), rate, nominalHz(midi));
       if (h.right && !expected) more += " " + name(k, midi, loudness);
       if (!expected) continue;
       ++all;
@@ -232,7 +232,7 @@ static void tuning(double rate, int step) {
     const auto judge = [&](const Heard& h, int midi, double loudness, double asked) {
       const std::string what = name(k, midi, loudness) + (asked ? asked > 0 ? "+2" : "-2" : "");
       if (!h.right) {
-        (k == kBass && midi == 70 && asked ? known : lost) += " " + what;   // the bass's top note drops out when bent: PR 7
+        (k == kBass && midi == 70 && asked ? known : lost) += " " + what;   // the bass's top note drops out when bent: PR 8
         return;
       }
       const double d = std::abs(1200 * std::log2(h.hz / nominalHz(midi)) - asked);

@@ -1,12 +1,13 @@
 // One clarinet and its player, from the breath to the pressure 1 m away.
 //
 //   Note -> Tube (reed and air column) -> the open holes and the bell, down to
-//           (at least 88.2 kHz)            the output's rate
+//           (at least 88.2 kHz)            the output's rate -> Tone (the ring, and hollower low notes)
 #pragma once
 
 #include <vector>
 
 #include "Player.h"
+#include "Tone.h"
 #include "Tube.h"
 
 namespace clarinet {
@@ -41,6 +42,10 @@ class Clarinet {
   int times = 2;
   Note note;
   Tube tube;
+  Tone tone;
+  bool toned = true;
+  int instrument = 0, midi = 60;
+  double hzNow = 440, hzGoal = 440;
   bool alive = false;
   double ratioNow = 1, ratioGoal = 1;
   int ratioSteps = 0;

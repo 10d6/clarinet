@@ -42,8 +42,8 @@ inline double threshold(int instrument, int midi, double opening) {
 // Here loud is wide lips and little more breath, for every note (docs/PLAN.md, PR 4).
 struct Effort { double opening[3], margin[3]; };
 inline constexpr Effort kEffort[kInstruments][2] = {
-  {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.10, 0.18}}},
-  {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.10, 0.18}}},
+  {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.14, 0.18}}},
+  {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.14, 0.18}}},
   {{{0.40, 0.44, 1.20}, {0.01, 0.27, 0.36}}, {{0.80, 0.88, 1.40}, {0.01, 0.12, 0.20}}},
 };
 inline constexpr int kBlend = 4;   // semitones to each side of the break over which one set becomes the other
@@ -101,10 +101,19 @@ inline double ratioFor(int instrument, int midi, double asked, double loudness, 
   return std::exp2((asked + lets - off) / (1 + p.pull) / 1200);
 }
 
+// The pitch that sounds, in Hz, with the tube at this ratio.
+inline double soundingHz(int instrument, int midi, double ratio, double loudness) {
+  const Pitch& p = kPitch[instrument][midi - kRanges[instrument].lowest];
+  const double y = std::clamp(loudness, 0.0, 1.0) * 4;
+  const int i = std::min(static_cast<int>(y), 3);
+  return nominalHz(midi) * std::exp2(std::log2(ratio) * (1 + p.pull) + (p.off[i] + (p.off[i + 1] - p.off[i]) * (y - i)) / 1200);
+}
+
 // How a note is begun and held. The defaults are a machine's: nothing random.
 struct Style {
   double tongue = 1;   // 0 breathed, over 30 ms; 1 an ordinary tongue; up to 1.5, with an accent
-  double noise = 0;    // breath noise: 1 as in the research
+  double noise = 0;    // breath noise: 1 as much as real players'
+  bool tone = true;             // false: the bare model, without Tone.h, for tests
   const Hold* hold = nullptr;   // instead of the tables', for tests and fitting
 };
 inline constexpr double kBreathedRise = 0.03, kTonguedRise = 0.008;   // s

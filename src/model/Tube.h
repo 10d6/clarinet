@@ -36,6 +36,7 @@ struct Hold {
 class Tube {
  public:
   static constexpr int kStep = 32;            // samples usually run at a time
+  static constexpr double kPlayersNoise = 0.22;   // of the research's, which had to do without Tone.h's lift
   static constexpr double kLowestRatio = 0.5, kHighestRatio = 2;
 
   // The only call that allocates.
@@ -45,7 +46,7 @@ class Tube {
   // From rest. ratio: how much higher than the fingering's own pitch.
   void start(int instrument, const AirColumn& column, double ratio, const Hold& hold, std::uint32_t seed);
   void setRatio(double ratio);
-  void setNoise(double amount) { noise = amount * kBreathNoise; }
+  void setNoise(double amount) { noise = amount * kPlayersNoise * kBreathNoise; }
 
   // The next `count` samples, with breath and lips on their way to `to`.
   // wave: what leaves the reed, Pa. pressure (optional): in the mouthpiece.

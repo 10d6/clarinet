@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
       double level[kPoints], heard[kPoints];   // heard: as it is; level: never falling
       for (int i = 0; i < kPoints; ++i) {
         const Hold hold = holdAt(k, midi, i / (kPoints - 1.0));
-        c.start(k, midi, 0.5, 1, {1, 1, &hold}, 1);
+        c.start(k, midi, 0.5, 1, {1, 1, true, &hold}, 1);
         c.render(x.data(), static_cast<int>(x.size()));
         level[i] = heard[i] = loudnessOf(x, static_cast<std::size_t>(48000));
         if (i) level[i] = std::max(level[i], level[i - 1] + 0.01);

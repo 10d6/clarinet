@@ -14,6 +14,7 @@ to achieve, and what is already known. Update it in every PR.
   connects it to the kit. One voice is one player.
 - In it: `Clarinet.h` has the signal path; `Player.h` what the player does; `Tube.h` the
   oscillation, reed and air column together.
+  `Tone.h` what is put right in the sound outside the tube.
 - `tests/model_test.cpp` holds it to the research model. Where a later PR improves on the
   research, change the limit or the reference on purpose and say so, rather than loosening it.
   After a change to the sound run `build/clarinet_model_test . all` too (about 25 minutes):
