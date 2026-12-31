@@ -188,16 +188,13 @@ static void notes(const std::string& root, double rate) {
   }
 }
 
-// The notes the research's player can't be trusted with: PRs 3 and 7 are to mend these.
-static bool fragile(int k, int midi) { return midi >= (k == kBass ? 68 : 80); }
-
-// As it is played: tongued or breathed, with breath noise, on many random starts.
+// As it is played: breathed, tongued or tongued hard, with breath noise, on many random starts.
 static void speaks(double rate, int seeds) {
   Clarinet c;
   c.prepare(rate);
   for (int k = 0; k < kInstruments; ++k)
-    for (double tongue : {0.0, 1.0}) {
-      int right = 0, all = 0, solid = 0;
+    for (double tongue : {0.0, 1.0, 1.5}) {
+      int right = 0, all = 0;
       std::map<std::string, int> wrong;
       for (int midi = kRanges[k].lowest; midi <= kRanges[k].highest; ++midi)
         for (double loudness : {0.0, 0.25, 0.5, 0.75, 1.0})
@@ -205,43 +202,48 @@ static void speaks(double rate, int seeds) {
             ++all;
             if (ending(play(c, rate, 1.0, k, midi, loudness, {tongue, 1}, static_cast<std::uint32_t>(all)), rate, nominalHz(midi), 0.25).right) { ++right; continue; }
             ++wrong[name(k, midi, loudness)];
-            if (!fragile(k, midi)) ++solid;
           }
-      std::printf("%s at %.0f Hz, %s: %d of %d right; wrong:", kNames[k], rate, tongue > 0 ? "tongued" : "breathed", right, all);
+      std::printf("%s at %.0f Hz, tongue %.1f: %d of %d right; wrong:", kNames[k], rate, tongue, right, all);
       for (auto& w : wrong) std::printf(" %s x%d", w.first.c_str(), w.second);
       std::printf("\n");
-      check(solid == 0, std::string(kNames[k]) + ": every note below the fragile top ones speaks, on every start");
+      check(right == all, std::string(kNames[k]) + ": every note speaks, on every start");
     }
 }
 
-// Bends set at the start, and made while the note sounds: is it still the note, and in tune?
-static void bends(double rate, int step) {
+// Every note in tune, at loudnesses in between too, and bent: set beforehand, and moved while the note sounds.
+static void tuning(double rate, int step) {
   Clarinet c;
   c.prepare(rate);
   for (int k = 0; k < kInstruments; ++k) {
-    std::vector<double> off, movedOff;
-    std::string lost;
+    std::vector<double> off;
+    double most = 0;
+    std::string worst, lost, known;
+    const auto judge = [&](const Heard& h, int midi, double loudness, double asked) {
+      const std::string what = name(k, midi, loudness) + (asked ? asked > 0 ? "+2" : "-2" : "");
+      if (!h.right) {
+        (k == kBass && midi == 70 && asked ? known : lost) += " " + what;   // the bass's top note drops out when bent: PR 7
+        return;
+      }
+      const double d = std::abs(1200 * std::log2(h.hz / nominalHz(midi)) - asked);
+      off.push_back(d);
+      if (d > most) { most = d; worst = what; }
+    };
     for (int midi = kRanges[k].lowest; midi <= kRanges[k].highest; midi += step)
-      for (double loudness : {0.0, 0.5, 1.0}) {
-        if (fragile(k, midi)) continue;
-        const double plain = ending(play(c, rate, 1.2, k, midi, loudness, {0, 1}), rate, nominalHz(midi)).hz;
-        for (double semitones : {-2.0, 2.0}) {
-          const double ratio = std::exp2(semitones / 12);
-          const Heard set = ending(play(c, rate, 1.2, k, midi, loudness, {0, 1}, 1, ratio), rate, plain * ratio);
-          std::vector<float> x(static_cast<std::size_t>(rate * 1.2));
-          c.start(k, midi, loudness, 1, {0, 1}, 1);
-          c.render(x.data(), static_cast<int>(0.6 * rate));
+      for (double loudness : {0.0, 0.4, 0.7, 1.0})
+        for (double asked : {-200.0, 0.0, 200.0}) {
+          const double ratio = ratioFor(k, midi, asked, loudness, 1), hz = nominalHz(midi) * std::exp2(asked / 1200);
+          judge(ending(play(c, rate, 1.3, k, midi, loudness, {1, 1}, 2, ratio), rate, hz), midi, loudness, asked);
+          if (!asked) continue;
+          std::vector<float> x(static_cast<std::size_t>(rate * 1.3));
+          c.start(k, midi, loudness, ratioFor(k, midi, 0, loudness, 1), {1, 1}, 2);
+          c.render(x.data(), static_cast<int>(0.5 * rate));
           c.moveTo(loudness, ratio, 0.2);
           c.render(x.data(), static_cast<int>(x.size()));
-          const Heard moved = ending(x, rate, plain * ratio);
-          if (set.right) off.push_back(std::abs(1200 * std::log2(set.hz / plain / ratio)));
-          if (moved.right) movedOff.push_back(std::abs(1200 * std::log2(moved.hz / plain / ratio)));
-          if (!set.right || !moved.right) lost += " " + name(k, midi, loudness) + (semitones > 0 ? "+2" : "-2");
+          judge(ending(x, rate, hz), midi, loudness, asked);
         }
-      }
-    std::printf("%s bent 2 semitones: off by %.1f cents (median), %.1f at most; made while sounding %.1f, %.1f; lost:%s\n", kNames[k], part(off, .5), part(off, 1), part(movedOff, .5), part(movedOff, 1), lost.c_str());
+    std::printf("%s tuned and bent: %.1f cents out (median), %.1f (90 %%), %.1f at most (%s); lost:%s; lost, as known:%s\n", kNames[k], part(off, .5), part(off, .9), most, worst.c_str(), lost.c_str(), known.c_str());
     check(lost.empty(), std::string(kNames[k]) + ": bends keep the note");
-    check(part(off, 1) < 25 && part(movedOff, 1) < 25, std::string(kNames[k]) + ": bends are near where they should be");   // PR 3 tunes them
+    check(part(off, .5) < 1 && most < 8, std::string(kNames[k]) + ": every note is in tune");
   }
 }
 
@@ -253,7 +255,6 @@ static void swellsAndEnds(double rate, int step) {
     std::string lost;
     double longest = 0;
     for (int midi = kRanges[k].lowest; midi <= kRanges[k].highest; midi += step) {
-      if (fragile(k, midi)) continue;
       std::vector<float> x(static_cast<std::size_t>(rate * 0.6));
       const int n = static_cast<int>(x.size());
       c.start(k, midi, 0, 1, {1, 1}, 3);
@@ -291,7 +292,7 @@ int main(int argc, char** argv) {
   traces(root);
   notes(root, 48000);
   speaks(48000, all ? 12 : 1);
-  bends(48000, all ? 1 : 5);
+  tuning(48000, all ? 1 : 4);
   swellsAndEnds(48000, all ? 1 : 3);
   if (all) {   // the other rates hosts run at
     for (double rate : {44100.0, 88200.0, 96000.0}) notes(root, rate);

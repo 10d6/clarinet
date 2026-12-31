@@ -70,7 +70,7 @@ void Tube::start(int instrument, const AirColumn& column, double ratio, const Ho
   at = turn = 0;
   now = hold;
   h = before = hold.opening;
-  p = 0;
+  p = phase = 0;
   random = seed * 747796405u + 2891336453u;
   ratioNow = 0;
   setRatio(ratio);
@@ -80,6 +80,7 @@ void Tube::setRatio(double ratio) {
   ratio = std::clamp(ratio, kLowestRatio, kHighestRatio);
   if (ratio == ratioNow || !air) return;
   ratioNow = ratio;
+  turnBy = 2 * kPi * nominalHz(air->midi) * ratio / fs;
   const double speed = kTableRate / fs * ratio;
   taps = std::min(static_cast<int>(std::ceil(reed->reflectionTaps / speed)), size - 1);
   readTable(air->reflection, reed->reflectionTaps, speed, back.data(), taps);
@@ -93,12 +94,19 @@ void Tube::setRatio(double ratio) {
 void Tube::run(const Hold& to, float* wave, int count, double* pressure) {
   const double w = 2 * kPi * reed->hz / fs, w2 = w * w, a = reed->damping * w / 2;
   const double zc = reed->zc, k = reed->stiffness, moved = zc * k * reed->compliance * fs / 2, width = reed->width;
-  const Hold step{(to.breath - now.breath) / count, (to.opening - now.opening) / count};
+  const Hold step{(to.breath - now.breath) / count, (to.opening - now.opening) / count, (to.nudge - now.nudge) / count};
+  const bool nudged = to.nudge > 0 || now.nudge > 0;
   const float* const filter = back.data();
   for (int i = 0; i < count; ++i) {
     now.breath += step.breath;
     now.opening += step.opening;
-    const double rest = now.opening, breath = now.breath;
+    const double rest = now.opening;
+    double breath = now.breath;
+    if (nudged) {
+      now.nudge += step.nudge;
+      phase += turnBy;
+      breath *= 1 + now.nudge * std::sin(phase);
+    }
 
     // The reed. The stop, where it is shut, is 60 times as stiff and is solved
     // together with the step, so that it stays stable at any rate.

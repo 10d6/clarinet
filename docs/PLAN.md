@@ -8,8 +8,8 @@ to play. PRs 3 to 9 each end in a round of listening.
 | PR | What | Done when |
 |---|---|---|
 | **1. Identity, tables, references** (done) | Scaffold, `synth.json`. `tools/tables.py` writes the 100 air columns, their radiation, the reeds, the breath thresholds and the player's settings as C++ tables, and what the research model plays as numbers | The tables regenerate identically; CI passes |
-| **2. The clarinet in C++** (this one) | Reed, air column and radiation in `src/model/`, without synthkit. All three instruments | Six traces match the research; every note that speaks there speaks here on many random starts; rate, filter length and SIMD are chosen; speed is measured natively and in the browser |
-| **3. First playable clarinet: B♭ and A** | Separate tongued notes with releases. Loudness from breath (CC 2), expression (CC 11), mod wheel or a knob; velocity sets the tonguing. Every note in tune, with scales, A4 and bend. The top notes' starts fixed | It plays in the preview; every note speaks and every note stops. *Listening* |
+| **2. The clarinet in C++** (done) | Reed, air column and radiation in `src/model/`, without synthkit. All three instruments | Six traces match the research; every note that speaks there speaks here on many random starts; rate, filter length and SIMD are chosen; speed is measured natively and in the browser |
+| **3. First playable clarinet: B♭ and A** (this one; the bass came along) | Separate tongued notes with releases. Loudness from breath (CC 2), expression (CC 11), mod wheel or a knob; velocity sets the tonguing. Every note in tune, with scales, A4 and bend. The top notes' starts fixed | It plays in the preview; every note speaks and every note stops. *Listening* |
 | **4. Even across the break** | One smooth set of settings from low register to clarion, replacing two sets that meet at B♭4–B4. A loudness control that does something over its whole travel | No audible step in a chromatic scale at any loudness, beyond a real clarinet's. *Listening* |
 | **5. Slurs and legato** | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
 | **6. A living note** | Wander, lip bend, optional vibrato (off by default), tongue styles from legato to staccato | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
@@ -87,8 +87,9 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 - Twice the filter length: about 1.5 times the cost of the B♭.
 - **It has little loudness range:** 9 dB from pp to ff in the low register, 4.5 in the clarion,
   against 20 and 17 on the B♭. Look for more before calling it done.
-- B5 and C6 never spoke. Real basses have a second register hole; try that, then the
-  player's mouth on high notes only. If neither works, stop at A♯5.
+- B5 and C6 speak since PR 3, but at one loudness, a little loud, and C6 (key B♭4) starts with a spike of about twice its
+  held level sometimes finds its pitch only after a third of a second, and drops out when bent down 2 semitones (`tests/model_test.cpp` lets it, for now). Real basses have a second register hole; try that.
+- Its low notes take about 0.1 s to build up. No bass's attack has been measured to compare.
 
 ### 8. Tone
 - **2nd harmonic:** 8 to 19 dB too strong on low notes. It isn't the reed (ten changes
@@ -223,6 +224,30 @@ column (bass 16), the research's own suggestion.
 
   The filter adds up 32 sums side by side: with 16 the browser was a third slower. The horn managed 25 natively and 28 with SIMD.
 - **Radiation costs a fifth to a quarter** of the filtering. It is joined with the low-pass that halves the rate, and runs at the output's rate only.
+
+## Learned in PR 3
+
+- **A small ripple in the breath makes every note speak.** For its first 20 periods (0.05 s at most) the breath swings by a quarter
+  at the note's own pitch, so the right resonance is going before another can take over. It cured every top note at once,
+  at every loudness and from breathed to hard-tongued, where the B♭'s C6 had failed nearly always. It is the flute's cure, and a
+  device, not something measured on a player. On the bass it is a half, and up to 0.15 s, and rescues the two notes that never spoke.
+- **How real notes end** (Iowa, from −3 to −20 dB, medians): B♭ 63 to 68 ms in the low register and 51 in the clarion
+  at mf and ff, sagging 13 to 20 cents; the bass 85 to 90 and 74 to 78. At pp players taper over 130 to 140 ms. The highs never rise.
+- **Breath alone ends a note well here:** no burst of noise, and no need to move the lips, unlike the horn and the flute. The model's
+  clarion doesn't sag as a real one does.
+- **The breath falls in a straight line.** A smooth curve kept the note going for 60 ms after the key came up; this halves that.
+  The default, 0.22 s, fades about as fast as the recordings.
+- **Attacks,** from 10 to 90 %, at the default: 40 to 45 ms in the B♭'s low register, 20 to 28 in the clarion.
+  Players take 29 to 52. Soft low notes overshoot by 1 dB (median; 7 on a few).
+- **Every start works:** 18,000 at 48 kHz (every note, five loudnesses, breathed to hard-tongued, 12 random starts each) and 6,000 at 44.1.
+- **Every note is in tune:** 0.7 cents out (median), 4.4 at most, at any loudness, with bends of 2 semitones, and bends made while the note
+  sounds. `tools/tune.cpp` measures the model and writes `Tuning.h`: run it after any change to the tube, lips or breath.
+- **"Tuning" below 100 % follows the recordings, not the model.** The model's clarion goes sharp when loud, the wrong way.
+  Real ones are 10 to 15 cents sharp at pp and hardly change from mf to ff.
+- **Every note stops:** 700 passages of random playing.
+- **Browser speed** (Chromium, one cloud core, with synthkit): a B♭ phrase 18× real time, the bass 14×, eight players at ff
+  5×. The horn managed 11 and 2.2, the flute 19 and 5. Eight at ff push the limiter by 9 dB: for PRs 10 and 11.
+- **Loudness is still very uneven** (PR 4): at ff the B♭'s notes span 17 dB, the top ones loudest.
 
 ## Listening log
 

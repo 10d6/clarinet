@@ -6,6 +6,7 @@
 // Follows instrument-research's clarinet_synth.py, plain().
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -14,6 +15,8 @@
 namespace clarinet {
 
 inline constexpr double kPi = 3.14159265358979323846;
+
+inline double nominalHz(int midi) { return 440 * std::exp2((midi - 69) / 12.0); }
 
 // A table read at another speed, with the gain that keeps its response: speed 2 is
 // a tube of half the length. `to` gets `count` taps, the last one first.
@@ -26,6 +29,7 @@ float dot(const float* a, const float* b, int count);
 struct Hold {
   double breath = 0;       // Pa in the mouth
   double opening = 6e-4;   // m between the lips' reed and the mouthpiece, at rest
+  double nudge = 0;        // how much the breath swings at the note's own pitch, a fraction
 };
 
 class Tube {
@@ -54,6 +58,7 @@ class Tube {
   std::vector<float> past;                    // the waves, twice over, so that any stretch is in one piece
   int taps = 0, size = 0, at = 0;
   double ratioNow = 0;
+  double phase = 0, turnBy = 0;               // of the nudge
   double h = 0, before = 0, p = 0;            // the reed's opening now and a sample ago; pressure
   Hold now;
   double noise = 0;
