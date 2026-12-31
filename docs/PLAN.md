@@ -88,7 +88,7 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 - **It has little loudness range:** 9 dB from pp to ff in the low register, 4.5 in the clarion,
   against 20 and 17 on the B♭. Look for more before calling it done.
 - B5 and C6 speak since PR 3, but at one loudness, a little loud, and C6 (key B♭4) starts with a spike of about twice its
-  held level and sometimes finds its pitch only after a third of a second. Real basses have a second register hole; try that.
+  held level sometimes finds its pitch only after a third of a second, and drops out when bent down 2 semitones (`tests/model_test.cpp` lets it, for now). Real basses have a second register hole; try that.
 - Its low notes take about 0.1 s to build up. No bass's attack has been measured to compare.
 
 ### 8. Tone
@@ -239,6 +239,7 @@ column (bass 16), the research's own suggestion.
   The default, 0.22 s, fades about as fast as the recordings.
 - **Attacks,** from 10 to 90 %, at the default: 40 to 45 ms in the B♭'s low register, 20 to 28 in the clarion.
   Players take 29 to 52. Soft low notes overshoot by 1 dB (median; 7 on a few).
+- **Every start works:** 18,000 at 48 kHz (every note, five loudnesses, breathed to hard-tongued, 12 random starts each) and 6,000 at 44.1.
 - **Every note is in tune:** 0.7 cents out (median), 4.4 at most, at any loudness, with bends of 2 semitones, and bends made while the note
   sounds. `tools/tune.cpp` measures the model and writes `Tuning.h`: run it after any change to the tube, lips or breath.
 - **"Tuning" below 100 % follows the recordings, not the model.** The model's clarion goes sharp when loud, the wrong way.
