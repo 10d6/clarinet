@@ -1,0 +1,3 @@
+src/model/Tables.cpp linguist-generated=true
+src/model/Tables.h linguist-generated=true
+tests/reference/*.csv linguist-generated=true

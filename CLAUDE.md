@@ -5,6 +5,27 @@ The owner plays it and gives feedback; Claude writes the code and opens PRs.
 The owner tests via the PR's GitHub Pages preview, and installs the plugin zips
 from CI at milestones.
 
+**Read [`docs/PLAN.md`](docs/PLAN.md) first:** the PRs in order, what each has
+to achieve, and what is already known. Update it in every PR.
+
+## The model
+
+- `src/model/` is the clarinet: plain C++20, no synthkit. `src/Synth.cpp`
+  connects it to the kit (from PR 3). One voice is one player.
+- `src/model/Tables.h`, `Tables.cpp` and `tests/reference/` are generated. Never edit
+  them: change `tools/tables.py` and run it. It needs a checkout of
+  10d6/instrument-research (private, so CI can't run it):
+  `pip install numba scipy soundfile`, then `python3 tools/tables.py ../instrument-research`
+  (about 6 minutes); `--check` compares instead of writing.
+- The research names notes as **written** for the player. This repo uses the MIDI note
+  that **sounds**: 2 semitones lower on the B♭, 3 on the A, 14 on the bass.
+- The physics, the listening log and what was tried and dropped are in that
+  repo: start with `docs/woodwinds/clarinet_model.md`.
+- This repo is public. Don't add recordings: the Iowa samples have no formal
+  licence. Measured numbers are fine, with their source.
+- 10d6/horn and 10d6/flute are the sister synths, some PRs ahead: look there first for
+  how something was wired to synthkit.
+
 ## Ground rules
 
 1. **`synthkit/API.md` is the contract.** Work in this repo needs only that
@@ -54,6 +75,7 @@ npx playwright install --with-deps chromium`. synthkit's CLAUDE.md has more
 ```
 cmake -S . -B build -G Ninja && cmake --build build
 ./build/clarinet_render --check . --out build/renders
+ctest --test-dir build -R '^clarinet_' -E '_check$' --output-on-failure   # the model's own tests
 ./build/clarinet_render tests/chord.json --out x.wav
 ./build/clarinet_render --params
 python3 synthkit/tools/stress.py build/clarinet_render 300   # random playing: every note must stop (API.md §10; effects' mix at 0)
