@@ -23,12 +23,17 @@ inline constexpr int kBreak[kInstruments] = {69, 68, 57};   // the lowest note o
 inline double threshold(int instrument, int midi, double opening) {
   const Lips& lips = kLips[instrument];
   const int* t = kRanges[instrument].threshold[midi - kRanges[instrument].lowest];
-  int i = 0;
-  while (i < lips.openings - 2 && opening > lips.opening[i + 1]) ++i;
+  int below = -1, above = -1;   // the nearest openings at which the note sounds: a few have gaps
+  for (int i = 0; i < lips.openings; ++i) {
+    if (!t[i]) continue;
+    if (lips.opening[i] <= opening) below = i;
+    else if (above < 0) above = i;
+  }
   // Where a note never sounds, three quarters of what shuts the reed: as far as the search went.
-  const auto at = [&](int k) { return t[k] ? t[k] : 0.75e-3 * kReeds[instrument].stiffness * lips.opening[k]; };
-  const double part = std::clamp((opening - lips.opening[i]) / (lips.opening[i + 1] - lips.opening[i]), 0.0, 1.0);
-  return at(i) + (at(i + 1) - at(i)) * part;
+  if (below < 0 && above < 0) return 0.75e-3 * kReeds[instrument].stiffness * opening;
+  if (below < 0) return t[above];
+  if (above < 0) return t[below] * std::max(opening / lips.opening[below], 1.0);   // roughly in proportion
+  return t[below] + (t[above] - t[below]) * (opening - lips.opening[below]) / (lips.opening[above] - lips.opening[below]);
 }
 
 // How the player goes from softest to loudest, for the low register and the clarion: the lips' opening
@@ -43,6 +48,11 @@ inline constexpr Effort kEffort[kInstruments][2] = {
 };
 inline constexpr int kBlend = 4;   // semitones to each side of the break over which one set becomes the other
 
+// The B flat's and A's top four notes turn harsh if blown harder than this; and with the lips wider than this,
+// the topmost has no threshold to go by (docs/PLAN.md, PR 4).
+inline constexpr int kTopNotes = 4;
+inline constexpr double kTopMargin = 0.11, kTopOpening = 0.75;   // a fraction; mm
+
 // The bass's top two notes stop if blown harder than this.
 inline constexpr int kBassTop = 69;
 inline constexpr double kBassTopOpening = 1.14, kBassTopMargin = 0.02;   // mm; a fraction
@@ -55,6 +65,8 @@ inline Hold holdAt(int instrument, int midi, double effort) {
   const auto mix = [](double a, double b, double t) { return a + (b - a) * t; };
   double opening = mix(mix(low.opening[i], low.opening[i + 1], part), mix(high.opening[i], high.opening[i + 1], part), x);
   double margin = std::exp(mix(mix(std::log(low.margin[i]), std::log(low.margin[i + 1]), part), mix(std::log(high.margin[i]), std::log(high.margin[i + 1]), part), x));
+  if (instrument != kBass && midi > kRanges[instrument].highest - kTopNotes) margin = std::min(margin, kTopMargin);
+  if (instrument != kBass && midi == kRanges[instrument].highest) opening = std::min(opening, kTopOpening);
   if (instrument == kBass && midi >= kBassTop) {
     opening = std::max(opening, kBassTopOpening);
     margin = std::min(margin, kBassTopMargin);
@@ -91,17 +103,20 @@ inline double ratioFor(int instrument, int midi, double asked, double loudness, 
 
 // How a note is begun and held. The defaults are a machine's: nothing random.
 struct Style {
-  double tongue = 1;   // 0 breathed, over 30 ms; 1 as the research tongues; up to 1.5, harder
+  double tongue = 1;   // 0 breathed, over 30 ms; 1 an ordinary tongue; up to 1.5, with an accent
   double noise = 0;    // breath noise: 1 as in the research
   const Hold* hold = nullptr;   // instead of the tables', for tests and fitting
 };
-inline constexpr double kBreathedRise = 0.03;   // s
+inline constexpr double kBreathedRise = 0.03, kTonguedRise = 0.008;   // s
 // As a note starts the breath swings a little at the note's own pitch, so that it is
 // going before another resonance can take over. The research has nothing like it, and its
 // top notes often drop to the low register. A device, not something measured on a player.
 struct Nudge { double depth, periods, longest; };   // longest: s
-inline constexpr Nudge kNudge[kInstruments] = {{0.25, 20, 0.05}, {0.25, 20, 0.05}, {0.5, 20, 0.15}};
-inline constexpr double kHardExtra = 0.2;           // more breath in the hardest tongue, a fraction
+inline constexpr Nudge kNudge[kInstruments] = {{0.25, 20, 0.05}, {0.25, 20, 0.05}, {0.2, 20, 0.15}};
+inline constexpr double kBassLowNudge = 0.4, kBassTopNudge = 0.5;   // the bass's low register is slow without, and its top three notes need it
+// More breath in the hardest tongue, a fraction. An ordinary one has none: the research's 30 % and 4 ms made the reed
+// slap shut as soft notes began, a burst of noise that real players don't make.
+inline constexpr double kHardExtra = 0.12;
 
 inline double risen(double x) { return 0.5 - 0.5 * std::cos(kPi * std::clamp(x, 0.0, 1.0)); }
 
@@ -118,8 +133,11 @@ class Note {
     time = 0;
     stopping = -1;
     const double t = std::clamp(style.tongue, 0.0, 1.0), hard = std::clamp(style.tongue - 1, 0.0, 0.5) * 2;
-    rise = kBreathedRise * std::pow(kTongueRise / kBreathedRise, t);
-    extra = (t * kTongueExtra + hard * kHardExtra) * (1 - std::clamp(loudness, 0.0, 1.0));
+    rise = kBreathedRise * std::pow(kTonguedRise / kBreathedRise, t);
+    extra = hard * kHardExtra * (1 - std::clamp(loudness, 0.0, 1.0));
+    nudge = kNudge[instrument].depth;
+    if (instrument == kBass && midi < kBreak[kBass]) nudge = kBassLowNudge;
+    if (instrument == kBass && midi >= kBassTop - 1) nudge = kBassTopNudge;
     nudgeTime = std::min(kNudge[instrument].periods / nominalHz(midi), kNudge[instrument].longest);
   }
 
@@ -149,7 +167,7 @@ class Note {
       stopping += 1 / rate;
       h.breath *= std::max(1 - stopping / fall, 0.0);   // straight down: a gentler start is heard as a late key-up
     }
-    h.nudge = kNudge[instrument].depth * std::max(1 - time / nudgeTime, 0.0);
+    h.nudge = nudge * std::max(1 - time / nudgeTime, 0.0);
     return h;
   }
 
@@ -158,6 +176,7 @@ class Note {
   int instrument = 0, midi = 60;
   Hold now, goal;
   int left = 0;
+  double nudge = 0;
   double time = 0, rise = 0.004, extra = 0, nudgeTime = 0.02;
   double stopping = -1, fall = 0;
 };

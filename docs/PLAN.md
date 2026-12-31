@@ -265,9 +265,17 @@ column (bass 16), the research's own suggestion.
   pp; the bass's by 8 to 15. A fixed gain per note, up to about 10 dB, does the rest.
 - **How much louder high notes should be is a choice:** 5 dB from the lowest to the highest, about TinySOL's balance. Iowa's
   clarion stands out 8 to 10. `kAims` in `tools/even.cpp`.
-- **The B♭'s top note sags in level as it is played harder,** in the middle of its range. The gain covers it.
-- **The hardest tongue is gentler,** since soft low notes jumped to seven times their level. A♯4 still jumps to five.
-- **Tuning got better too:** 3.5 cents out at most.
+- **A burst of noise began soft notes, now gone.** The research's tongue (30 % more breath, risen in 4 ms) on top of PR 3's ripple threw the reed into
+  slapping shut for the first 40 ms: up to 25 dB more above 2 to 5 kHz than in the held note on key G♯4, 31 on the top notes. The owner heard it.
+  Real players (Iowa) start with no overshoot and at most 2 dB (median). With no extra breath and a rise of 8 ms the B♭ and A overshoot by 1 dB at most, and every note
+  still speaks. Attacks from 10 to 90 % at the default take about 100, 70 and 30 ms at pp, mf and ff; Iowa's take 102, 69 and 86.
+  Only a tongue harder than the default adds breath, and less than before.
+- **The top note's harshness was a mistake here.** The B♭'s C6 (key A♯5) never sounded in the research with the lips at 0.38 or 1.05 mm, and the code took
+  the search's upper limit for its threshold, so at ff it was blown far too hard: 9 dB louder than its neighbours before the gain, its 5th to 8th
+  harmonics 18 to 29 dB above the recording's. `threshold` now bridges such gaps, and that note's lips stay within 0.75 mm.
+- **The top four notes are blown at most 11 % over their threshold:** above that G5 and A5 turn harsh all at once.
+- **G5 has as much 2nd harmonic as 1st;** Iowa's has 15 to 21 dB less. For PR 8.
+- **Tuning got better too:** 2.5 cents out at most.
 
 ## Listening log
 
@@ -276,3 +284,4 @@ column (bass 16), the research's own suggestion.
 | Research 1, first sound | "Sounds like a good start!" | | |
 | Research 2, slurs and a tune | Ready to move on to the synth | | This synth |
 | PR 3 | "The loudness is an issue on the high notes for sure. I'm not sure about the tone." | At ff the B♭'s notes spanned 17 dB, the top loudest, and its loud clarion had 22 dB more above 5 kHz than the brighter recording | PR 4: every note as loud as its neighbours, and high notes blown differently |
+| PR 4, first try | "Some kind of distortion on the attack for G#4." "A# sounds pretty squeaky." Asked for A/B comparisons in different ranges | A burst of noise as soft notes start; the top note overblown at ff | Both mended in PR 4. A page of real and model notes, side by side, for the next round |

@@ -146,7 +146,11 @@ static void traces(const std::string& root) {
 // The research's player at pp, mf and ff: kSettings, which the synth no longer plays by (docs/PLAN.md, PR 4).
 static Hold researchHold(int k, int midi, double loudness) {
   const Setting& s = kSettings[k][columnOf(k, midi).clarion][static_cast<int>(std::lround(2 * loudness))];
-  return {threshold(k, midi, s.opening) * (1 + s.margin), s.opening * 1e-3};
+  const Lips& lips = kLips[k];
+  int i = 0;
+  while (i < lips.openings - 1 && std::abs(lips.opening[i] - s.opening) > 1e-6) ++i;
+  const int t = kRanges[k].threshold[midi - kRanges[k].lowest][i];   // where there is none, three quarters of what shuts the reed
+  return {(t ? t : 0.75e-3 * kReeds[k].stiffness * s.opening) * (1 + s.margin), s.opening * 1e-3};
 }
 
 // Every note held at pp, mf and ff, blown as the research does.
@@ -286,6 +290,40 @@ static void evenness(double rate) {
   }
 }
 
+// Notes begin without a pop or a burst of noise, as real players' do: the start against the held note.
+static void attacks(double rate) {
+  Clarinet c;
+  c.prepare(rate);
+  for (int k = 0; k < kInstruments; ++k) {
+    double pop = 0, burst = 0;
+    std::string worstPop, worstBurst;
+    for (int midi = kRanges[k].lowest; midi <= kRanges[k].highest; ++midi)
+      for (double loudness : {0.0, 0.5, 1.0}) {
+        const auto x = play(c, rate, 0.9, k, midi, loudness, {1, 1}, 6);
+        const auto loudest = [&](bool highs, double from, double to) {   // of 10 ms stretches
+          const std::size_t step = static_cast<std::size_t>(0.01 * rate);
+          double most = 0, stage[4] = {}, sum = 0;
+          const double a = 1 - std::exp(-2 * kPi * 5000 / rate);
+          for (std::size_t i = 0; i < static_cast<std::size_t>(to * rate); ++i) {
+            double y = x[i];
+            if (highs) for (double& s : stage) { s += (y - s) * a; y -= s; }
+            sum += y * y;
+            if ((i + 1) % step == 0) {
+              if (i >= static_cast<std::size_t>(from * rate)) most = std::max(most, sum);
+              sum = 0;
+            }
+          }
+          return 10 * std::log10(most + 1e-30);
+        };
+        const double p = loudest(false, 0, 0.2) - loudest(false, 0.6, 0.9), b = loudest(true, 0, 0.2) - loudest(true, 0.6, 0.9);
+        if (p > pop) { pop = p; worstPop = name(k, midi, loudness); }
+        if (b > burst) { burst = b; worstBurst = name(k, midi, loudness); }
+      }
+    std::printf("%s attacks: %.1f dB over the held note at most (%s), its highs %.1f (%s)\n", kNames[k], pop, worstPop.c_str(), burst, worstBurst.c_str());
+    check(pop < (k == kBass ? 5 : 3) && burst < (k == kBass ? 16 : 6), std::string(kNames[k]) + ": notes start cleanly");
+  }
+}
+
 // From pp to ff and back while sounding, and how notes end.
 static void swellsAndEnds(double rate, int step) {
   Clarinet c;
@@ -333,6 +371,7 @@ int main(int argc, char** argv) {
   speaks(48000, all ? 12 : 1);
   tuning(48000, all ? 1 : 4);
   evenness(48000);
+  attacks(48000);
   swellsAndEnds(48000, all ? 1 : 3);
   if (all) {   // the other rates hosts run at
     for (double rate : {44100.0, 88200.0, 96000.0}) notes(root, rate);
