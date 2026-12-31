@@ -87,8 +87,8 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 - Twice the filter length: about 1.5 times the cost of the B♭.
 - Its loudness range came with PR 4: 18 dB, evenly spread. In the clarion the reed itself gives only half of that;
   the rest is turned down.
-- B5 and C6 speak since PR 3, and hold when bent since PR 4, but are blown the same at every loudness, so only their level changes, not their tone.
-  Hard-tongued they start with a spike, and sometimes find their pitch only after a third of a second. Real basses have a second
+- B5 and C6 speak since PR 3, but are blown the same at every loudness, so only their level changes, not their tone.
+  Hard-tongued they start with a spike, and sometimes find their pitch only after a third of a second. C6 drops out when bent down 2 semitones (`tests/model_test.cpp` lets it, for now). Real basses have a second
   register hole; try that.
 - Its low notes take about 0.1 s to build up. No bass's attack has been measured to compare.
 
@@ -261,8 +261,8 @@ column (bass 16), the research's own suggestion.
   `tools/even.cpp` measures the model and writes `Loudness.h`: for each note, how hard to play for each loudness, and a gain.
 - **Equal steps of Dynamics sound equal:** an eighth of its travel is 2.1 to 3 dB everywhere. From pp to ff is 21 dB on the B♭ and A, 18 on the bass.
   TinySOL has about 25, Iowa 14 to 16.
-- **What is reed and what is gain.** The B♭'s low register plays all 21 dB itself. Its clarion can't play as softly and is turned down by 4 to 7 dB at
-  pp; the bass's by 8 to 13. A fixed gain per note, up to about 10 dB, does the rest.
+- **What is reed and what is gain.** The B♭'s low register plays all 21 dB itself. Its clarion can't play as softly and is turned down by up to 7 dB at
+  pp; the bass's by 8 to 15. A fixed gain per note, up to about 10 dB, does the rest.
 - **How much louder high notes should be is a choice:** 5 dB from the lowest to the highest, about TinySOL's balance. Iowa's
   clarion stands out 8 to 10. `kAims` in `tools/even.cpp`.
 - **The B♭'s top note sags in level as it is played harder,** in the middle of its range. The gain covers it.
