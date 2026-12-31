@@ -61,7 +61,7 @@ void Clarinet::start(int instrument, int midi, double loudness, double ratio, co
   steps = 0;
   retune = false;
   note.start(instrument, midi, loudness, style);
-  tube.start(instrument, column, ratio, {0, holdFor(instrument, midi, loudness).opening}, seed);
+  tube.start(instrument, column, ratio, {0, holdFor(instrument, midi, loudness).opening, 0}, seed);
   tube.setNoise(style.noise);
   hearFrom(column);
   std::fill(past.begin(), past.end(), 0.f);

@@ -1,0 +1,13 @@
+{
+  "patch": "init",
+  "length": 4,
+  "events": [
+    {"t": 0, "on": 58, "vel": 80},
+    {"t": 0.9, "on": 65, "vel": 80},
+    {"t": 1, "off": 58},
+    {"t": 1.9, "off": 65},
+    {"t": 2, "on": 74, "vel": 110},
+    {"t": 3, "off": 74}
+  ],
+  "expect": {"soundBy": 0.1, "silentAfter": 3.7, "limiterBelow": 1, "levelAt": [{"t": 0.6, "above": -45}, {"t": 1.6, "above": -45}, {"t": 2.7, "above": -40}]}
+}
