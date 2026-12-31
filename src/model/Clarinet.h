@@ -26,7 +26,7 @@ class Clarinet {
   void start(int instrument, int midi, double loudness, double ratio = 1, const Style& style = {}, std::uint32_t seed = 1);
   // While it sounds: reached over `seconds`.
   void moveTo(double loudness, double ratio, double seconds);
-  void setNoise(double amount) { tube.setNoise(amount); }
+  void setNoise(double amount) { tube.setNoise(amount); tone.setAir(amount); }   // 1 as real players'
   void stop(double seconds) { note.stop(seconds); }
   bool blowing() const { return alive && note.blowing(); }
   // False once a stopped note has rung out, and before the first.

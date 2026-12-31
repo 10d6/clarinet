@@ -72,7 +72,8 @@ void Clarinet::start(int instrument_, int midi_, double loudness, double ratio, 
   hearFrom(column);
   toned = style.tone;
   hzNow = hzGoal = soundingHz(instrument, midi, ratio, loudness);
-  tone.start(instrument, midi, hzNow);
+  tone.start(instrument, midi, hzNow, loudness, seed);
+  tone.setAir(style.noise);
   std::fill(past.begin(), past.end(), 0.f);
   at = 0;
   used = Tube::kStep;
@@ -84,6 +85,7 @@ void Clarinet::start(int instrument_, int midi_, double loudness, double ratio, 
 void Clarinet::moveTo(double loudness, double ratio, double seconds) {
   if (!alive) return;
   note.moveTo(loudness, seconds);
+  tone.setLoudness(loudness);
   const double hz = soundingHz(instrument, midi, ratio, loudness);
   if (ratio == ratioGoal && hz == hzGoal) return;
   ratioGoal = ratio;

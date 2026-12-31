@@ -289,7 +289,14 @@ column (bass 16), the research's own suggestion.
 - **Before and after,** B♭ from 1 to 6.5 kHz against both recordings, the middle of the differences: low register at mf from about +6 dB to 0. At ff all registers are
   within 1 to 6 dB. Single harmonics still differ by 6 to 9 dB (typically), which is also about how far the two real clarinets are from each other's fit.
 - **Breath noise is down to a fifth of the research's.** The ring lifts it by 14 dB, and now it matches Iowa's at mf and ff.
-- **Costs next to nothing:** three EQ bands and a short delay line at the output's rate.
+- **Second round: the top above 6 kHz.** The model had almost nothing there. Real breath noise is flat from 5 to 17 kHz, at -55 to -62 dB
+  against the note; the model's had a hole from 7 to 12 kHz, up to 40 dB deep on low notes. It is real breath, not room hiss: the room is 5 to 10 dB lower at mf and more at ff.
+  Noise added outside the tube fills it to within about 6 dB, following the note's level.
+- **Faint tones above the ring** come from the ring's own harmonics (squared and cubed), so they follow the note.
+- **The throat notes ring higher:** F sharp to B flat as written. Both real clarinets have 5 to 10 dB less there at 2 to 3 kHz than the first round gave, and about as much at 5.
+  Their ring is now at 3.9 kHz and 6 dB lower. Iowa's G♯4 also has narrow peaks at 4.6 and 9 kHz that TinySOL's doesn't, so they are left out.
+- **The bass sizzled:** tones at 10 to 17 kHz, 20 dB over the real one at mf, since PR 3 and unnoticed. Cut above 8 kHz, and its breath noise raised by up to 9 dB.
+- **Costs little:** a dozen small filters and a short delay line at the output's rate.
 
 ## Listening log
 
@@ -300,3 +307,4 @@ column (bass 16), the research's own suggestion.
 | PR 3 | "The loudness is an issue on the high notes for sure. I'm not sure about the tone." | At ff the B♭'s notes spanned 17 dB, the top loudest, and its loud clarion had 22 dB more above 5 kHz than the brighter recording | PR 4: every note as loud as its neighbours, and high notes blown differently |
 | PR 4, first try | "Some kind of distortion on the attack for G#4." "A# sounds pretty squeaky." Asked for A/B comparisons in different ranges | A burst of noise as soft notes start; the top note overblown at ff | Both mended in PR 4. A page of real and model notes, side by side, for the next round |
 | PR 4, A/B page | "Very close: without a recent real reference, I might not be able to tell." D3 lacks "upper frequency buzziness". G♯4 and A♯4: the real one is "whistly hollow", "like a ring at a particular frequency band". A♯5 very close | A hump at 3 to 4 kHz on every real note, and weaker even harmonics on low ones | PR 5 |
+| PR 5, A/B page | "I can hear the ring", and the model is now between the old one and the real one. Low notes lack "more breathy upper frequencies". Around G♯4 "an even higher quality to the whistle, but it doesn't get into the breathy range". A♯5 no worse | Next to no breath noise at 7 to 12 kHz; the throat notes' ring too low and too strong | PR 5, second round |
