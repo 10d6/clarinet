@@ -293,10 +293,18 @@ column (bass 16), the research's own suggestion.
   against the note; the model's had a hole from 7 to 12 kHz, up to 40 dB deep on low notes. It is real breath, not room hiss: the room is 5 to 10 dB lower at mf and more at ff.
   Noise added outside the tube fills it to within about 6 dB, following the note's level.
 - **Faint tones above the ring** come from the ring's own harmonics (squared and cubed), so they follow the note.
-- **The throat notes ring higher:** F sharp to B flat as written. Both real clarinets have 5 to 10 dB less there at 2 to 3 kHz than the first round gave, and about as much at 5.
-  Their ring is now at 3.9 kHz and 6 dB lower. Iowa's G♯4 also has narrow peaks at 4.6 and 9 kHz that TinySOL's doesn't, so they are left out.
 - **The bass sizzled:** tones at 10 to 17 kHz, 20 dB over the real one at mf, since PR 3 and unnoticed. Cut above 8 kHz, and its breath noise raised by up to 9 dB.
-- **Costs little:** a dozen small filters and a short delay line at the output's rate.
+- **Third round: every harmonic of every note.** On a page with a live spectrum and an EQ, the owner couldn't tell the real clarinet from the model once each harmonic was
+  as strong as the real one's. So that is now built in: `tools/voice.py` measures both and writes `Voicing.h`, up to 40 bells per note at pp, mf and ff. The first 8 follow
+  bends; the rest stay put. Harmonics were typically 5 dB off (a tenth of them 14 to 22), now 0.3 (a tenth, 1.4 at most on the B♭).
+  Many of the corrections are the same for TinySOL's clarinet: the 10th and 12th harmonics of low notes were 10 to 25 dB short of both. Others are this player's and this instrument's.
+  A better mouthpiece and tone holes in the tube would need less of this.
+- **The breath that was missing is low, not high.** Real breath noise is even from 200 Hz to 3 kHz; the tube's is 20 to 40 dB short there. The second round added it above 7 kHz only.
+- **Raised harmonics fade in over 50 ms.** Raised from the first sample they made a burst of highs on soft notes, up to 12 dB. Now starts are cleaner than before.
+- **Effort is found without the voicing,** or the two tables chase each other and neighbouring notes end up 14 dB apart (the tests caught it).
+- **The A has a table of its own,** made to match the B♭ fingering for fingering. Copying the B♭'s doesn't work: the two models differ.
+- **Check what the listener hears.** The first two A/B pages used 64 kbit/s MP3, which took 3 to 12 dB off above 12 kHz and often all of it above 14. At 160 it is within 0.5 dB to 20 kHz.
+- **Costs** about a seventh of the B♭'s speed: 38 times real time, from 44.
 
 ## Listening log
 
@@ -308,3 +316,5 @@ column (bass 16), the research's own suggestion.
 | PR 4, first try | "Some kind of distortion on the attack for G#4." "A# sounds pretty squeaky." Asked for A/B comparisons in different ranges | A burst of noise as soft notes start; the top note overblown at ff | Both mended in PR 4. A page of real and model notes, side by side, for the next round |
 | PR 4, A/B page | "Very close: without a recent real reference, I might not be able to tell." D3 lacks "upper frequency buzziness". G♯4 and A♯4: the real one is "whistly hollow", "like a ring at a particular frequency band". A♯5 very close | A hump at 3 to 4 kHz on every real note, and weaker even harmonics on low ones | PR 5 |
 | PR 5, A/B page | "I can hear the ring", and the model is now between the old one and the real one. Low notes lack "more breathy upper frequencies". Around G♯4 "an even higher quality to the whistle, but it doesn't get into the breathy range". A♯5 no worse | Next to no breath noise at 7 to 12 kHz; the throat notes' ring too low and too strong | PR 5, second round |
+| PR 5, second A/B page | "I don't think we made any progress there." Asked for a spectrum analyzer and an EQ | The page's own compression hid the top; the breath was added in the wrong place | `clarinet-eq.html`: live spectra, EQ, and an automatic match |
+| PR 5, EQ page | "The auto match fixes are pretty much indistinguishable" from the real thing. G♯4: +8.9 dB at 1233 Hz and +21 at 2469. Low notes: "probably noise across a spectrum", and a big difference at 2 to 4 kHz on D3 | Those two are G♯4's 3rd and 6th harmonics. D3's harmonics at 2 to 4 kHz were 4 to 9 dB too strong, and its breath from 0.7 to 3 kHz about 20 dB short | PR 5, third round: the match and the breath built in |

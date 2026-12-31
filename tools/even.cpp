@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
       double level[kPoints], heard[kPoints];   // heard: as it is; level: never falling
       for (int i = 0; i < kPoints; ++i) {
         const Hold hold = holdAt(k, midi, i / (kPoints - 1.0));
-        c.start(k, midi, 0.5, 1, {1, 1, true, &hold}, 1);
+        c.start(k, midi, 0.5, 1, {1, 1, true, &hold, false}, 1);   // before Voicing.h, so that neither table depends on the other
         c.render(x.data(), static_cast<int>(x.size()));
         level[i] = heard[i] = loudnessOf(x, static_cast<std::size_t>(48000));
         if (i) level[i] = std::max(level[i], level[i - 1] + 0.01);
@@ -61,7 +61,11 @@ int main(int argc, char** argv) {
         const double part = std::clamp((want - level[j]) / (level[j + 1] - level[j]), 0.0, 1.0);
         t.effort[i] = (j + part) / (kPoints - 1);
         // What the reed doesn't do itself: it can't play softly enough, and on a few notes more effort is quieter for a while.
-        t.gain[i] = gain + want - (heard[j] + part * (heard[j + 1] - heard[j]));
+        // And what Voicing.h adds or takes. So measured again, as it will be played.
+        const Hold hold = holdAt(k, midi, t.effort[i]);
+        c.start(k, midi, i / (kLoudnessSteps - 1.0), 1, {1, 1, true, &hold}, 1);
+        c.render(x.data(), static_cast<int>(x.size()));
+        t.gain[i] = gain + want - loudnessOf(x, static_cast<std::size_t>(48000));
       }
       least = std::min(least, t.gain[0] - t.gain[kLoudnessSteps - 1]);
       most = std::max(most, std::abs(gain));

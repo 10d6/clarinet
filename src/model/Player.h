@@ -115,6 +115,7 @@ struct Style {
   double noise = 0;    // breath noise: 1 as much as real players'
   bool tone = true;             // false: the bare model, without Tone.h, for tests
   const Hold* hold = nullptr;   // instead of the tables', for tests and fitting
+  bool voiced = true;           // false: without Voicing.h, for fitting
 };
 inline constexpr double kBreathedRise = 0.03, kTonguedRise = 0.008;   // s
 // As a note starts the breath swings a little at the note's own pitch, so that it is
