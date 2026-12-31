@@ -12,6 +12,15 @@ to achieve, and what is already known. Update it in every PR.
 
 - `src/model/` is the clarinet: plain C++20, no synthkit. `src/Synth.cpp`
   connects it to the kit (from PR 3). One voice is one player.
+- In it: `Clarinet.h` has the signal path; `Player.h` what the player does; `Tube.h` the
+  oscillation, reed and air column together.
+- `tests/model_test.cpp` holds it to the research model. Where a later PR improves on the
+  research, change the limit or the reference on purpose and say so, rather than loosening it.
+  After a change to the sound run `build/clarinet_model_test . all` too (about 15 minutes):
+  12 random starts for every note, and every host rate.
+- Judge whether notes speak on many random starts, not one.
+- `build/clarinet_play` plays the model alone: `clarinet_play out.wav bb "58:p 60:mf:.5 63:f:2"`.
+  `build/clarinet_speed` times it.
 - `src/model/Tables.h`, `Tables.cpp` and `tests/reference/` are generated. Never edit
   them: change `tools/tables.py` and run it. It needs a checkout of
   10d6/instrument-research (private, so CI can't run it):

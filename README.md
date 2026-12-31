@@ -5,8 +5,8 @@ of a real instrument. It is a synth built on
 [synthkit](https://github.com/10d6/synthkit), and runs in the browser and as a
 VST3 / AU plugin.
 
-**Status:** not a clarinet yet. The page still plays the starter oscillator; the
-first playable clarinet is PR 3 of [the plan](docs/PLAN.md).
+**Status:** the clarinet runs in C++ (`src/model/`), but isn't wired to the keys yet: the page
+still plays the starter oscillator. The first playable clarinet is PR 3 of [the plan](docs/PLAN.md).
 
 ## Playing it
 

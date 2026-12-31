@@ -7,8 +7,8 @@ to play. PRs 3 to 9 each end in a round of listening.
 
 | PR | What | Done when |
 |---|---|---|
-| **1. Identity, tables, references** (this one) | Scaffold, `synth.json`. `tools/tables.py` writes the 100 air columns, their radiation, the reeds, the breath thresholds and the player's settings as C++ tables, and what the research model plays as numbers | The tables regenerate identically; CI passes |
-| **2. The clarinet in C++** | Reed, air column and radiation in `src/model/`, without synthkit. All three instruments | Six traces match the research; every note that speaks there speaks here on many random starts; rate, filter length and SIMD are chosen; speed is measured natively and in the browser |
+| **1. Identity, tables, references** (done) | Scaffold, `synth.json`. `tools/tables.py` writes the 100 air columns, their radiation, the reeds, the breath thresholds and the player's settings as C++ tables, and what the research model plays as numbers | The tables regenerate identically; CI passes |
+| **2. The clarinet in C++** (this one) | Reed, air column and radiation in `src/model/`, without synthkit. All three instruments | Six traces match the research; every note that speaks there speaks here on many random starts; rate, filter length and SIMD are chosen; speed is measured natively and in the browser |
 | **3. First playable clarinet: B♭ and A** | Separate tongued notes with releases. Loudness from breath (CC 2), expression (CC 11), mod wheel or a knob; velocity sets the tonguing. Every note in tune, with scales, A4 and bend. The top notes' starts fixed | It plays in the preview; every note speaks and every note stops. *Listening* |
 | **4. Even across the break** | One smooth set of settings from low register to clarion, replacing two sets that meet at B♭4–B4. A loudness control that does something over its whole travel | No audible step in a chromatic scale at any loudness, beyond a real clarinet's. *Listening* |
 | **5. Slurs and legato** | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
@@ -57,7 +57,8 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 - **Top notes need a gentler tongue** (below). Try the flute's nudge at the note's
   own pitch if a slower start isn't enough.
 - **Measure the Iowa clarinet's note ends first,** as both sister synths had to.
-- A pitch correction per note and loudness, as on the flute, with a control for how much.
+- A pitch correction per note and loudness, as on the flute, with a control for how much. It should also take
+  out the bends' error (Learned in PR 2).
 - Keys outside the range are silent, as on the flute.
 
 ### 4. Even across the break
@@ -68,7 +69,7 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 - Remap loudness so that equal steps of the control sound about equal.
 
 ### 5. Slurs and legato
-- Run both air columns for 12 ms and mix what comes back. Don't reset the reed.
+- Run both air columns for 12 ms and mix what comes back. `Tube` has one filter so far, and `Clarinet` one for the holes: both need a second. Don't reset the reed.
   Each fingering radiates through its own filter.
 - Down over the break the breath dips 90 % for 60 ms. In the research that fixed all 54 cases.
 - Test every pair up to a twelfth (19 semitones), several random seeds, and keep the
@@ -83,7 +84,7 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 - Players' releases: about 44 ms for portato, 82 to 152 for staccato.
 
 ### 7. The bass
-- Twice the filter length, so about twice the cost.
+- Twice the filter length: about 1.5 times the cost of the B♭.
 - **It has little loudness range:** 9 dB from pp to ff in the low register, 4.5 in the clarion,
   against 20 and 17 on the B♭. Look for more before calling it done.
 - B5 and C6 never spoke. Real basses have a second register hole; try that, then the
@@ -172,8 +173,6 @@ column (bass 16), the research's own suggestion.
 
 ## Learned in PR 1
 
-- **The tables hold the full-length filters,** 16 ms and 32 for the bass, since PR 2 chooses the length.
-  It can then cut them in `tools/tables.py`, which would shrink the 3 MB source file too.
 - **The exported air columns are still what the model gives.** The script checks that each time it runs.
 - **The research had A♯4's threshold wrong on the B♭,** fixed in `tools/tables.py`. The note plays up to 67 cents flat, and the
   research counts a note as right only within 60, so with the lips 0.75 mm apart or more it seemed to begin at
@@ -186,6 +185,44 @@ column (bass 16), the research's own suggestion.
 - **Soft notes build up slowly without noise:** a quarter of the notes, nearly all at pp, were still growing after 1.2 s, by up to
   8 dB. The references last 3 s. Tests of soft notes in PR 2 must wait as long, or use the noise.
 - **The bass's lowest note had no thresholds** in the research. `tools/tables.py` finds them the same way; they match its neighbour's.
+
+## Learned in PR 2
+
+- **The C++ clarinet is the research's.** Set going the same way, the pressure in the mouthpiece follows the research
+  sample for sample: within 0.001 % for 40 ms, on all six traces.
+- **Some loud notes are chaotic,** so later than that a sample-for-sample test can mislead. The A's C4 at 5 kPa drifts 2 % from *itself* if
+  the breath changes by one part in ten million. The other five traces don't.
+- **8 ms of air column is too short,** though the research suggests it and this plan assumed it. Over all 293 notes (the research
+  tried a third of them), held at pp, mf and ff at a 96 kHz tube, against full length:
+
+  | B♭ (bass) | Harmonics, dB rms: median, 90 % | Level, dB: 90 % | B♭ notes that failed |
+  |---|---|---|---|
+  | 6 (12) ms | 3.4, 8.0 | 4.2 | C6 at pp and ff |
+  | 8 (16) | 2.0, 5.0 | 2.1 | C6 at ff |
+  | 10 (20) | 1.2, 2.8 | 1.1 | |
+  | **12 (24), used** | 0.8, 1.4 | 0.6 | |
+  | 16 (32), full | 0.2, 0.5 | 0.1 | |
+
+  The dB figures are the B♭'s. `SHORTER` in `tools/tables.py` sets it. Notes near the break differ most.
+- **All 293 notes that sound in the research sound here,** at 44.1, 48, 88.2 and 96 kHz: pitch within 0.6 cents (median; 3.6 at most), level
+  0.3 dB (1.7), harmonics 0.9 dB rms (5.7, on one soft bass note).
+- **Below the top notes, every start works:** 92 notes, five loudnesses, tongued and breathed, 12 random starts each,
+  11,040 in all at 48 kHz. The fragile ones are the B♭'s top three (80 to 82), the A's top two (80, 81) and the bass's top three (68 to 70). They
+  fail alike at every filter length, so more length won't help.
+- **What fails at the top:** the B♭'s C6 almost whenever it is tongued below ff, and B5 at 0.75. The A's B5 and C6 at 0.75. Breathed, nearly
+  all of those speak. The bass's A♯5 is the other way round: breathed it fails when soft, tongued it always speaks.
+- **Bends of 2 semitones** keep every note, set beforehand or made while it sounds, and are 5 cents out (median), 12 at most.
+- **Notes end cleanly** in a spectrogram: no burst. A trickle of steady air goes on in the tube for a second or more,
+  unheard, so whether a note is over is judged from the sound.
+- **Cost, one player at 48 kHz** (one cloud core, without synthkit; `tools/speed.cpp`):
+
+  | | Native | WebAssembly | With SIMD, used |
+  |---|---|---|---|
+  | B♭, pitch always moving | 46×, 33× real time | 9×, 8× | 37×, 26× |
+  | Bass, pitch always moving | 34×, 22× | 6×, 5× | 25×, 16× |
+
+  The filter adds up 32 sums side by side: with 16 the browser was a third slower. The horn managed 25 natively and 28 with SIMD.
+- **Radiation costs a fifth to a quarter** of the filtering. It is joined with the low-pass that halves the rate, and runs at the output's rate only.
 
 ## Listening log
 

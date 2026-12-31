@@ -1,0 +1,111 @@
+#include "Clarinet.h"
+
+#include <algorithm>
+#include <cstddef>
+
+namespace clarinet {
+
+static constexpr double kSteadyHz = 25;    // below this is taken out
+// A stopped note has rung out when it stays this quiet this long: 90 dB below a soft note, and more
+// than a period of the lowest. Air goes on trickling through the tube for longer, unheard.
+static constexpr double kRungOut = 1e-6, kRungOutTime = 0.02;   // Pa, s
+
+void Clarinet::prepare(double outputRate, double leastRate) {
+  rate = outputRate;
+  times = std::clamp(static_cast<int>(std::ceil(leastRate / outputRate - 1e-6)), 1, 4);
+  const double fast = rate * times;
+  tube.prepare(fast);
+  note.setRate(fast / Tube::kStep);
+
+  // Low-pass, for taking every `times`th sample.
+  lower.assign(1, 1.f);
+  if (times > 1) {
+    const int reach = kReach * times;
+    lower.resize(static_cast<std::size_t>(2 * reach + 1));
+    const double cut = 0.45 / times;       // of the fast rate
+    double sum = 0;
+    for (int n = -reach; n <= reach; ++n) {
+      const double x = kPi * n / (reach + 1), window = 0.42 + 0.5 * std::cos(x) + 0.08 * std::cos(2 * x);
+      const double tap = (n ? std::sin(2 * kPi * cut * n) / (kPi * n) : 2 * cut) * window;
+      lower[static_cast<std::size_t>(n + reach)] = static_cast<float>(tap);
+      sum += tap;
+    }
+    for (auto& t : lower) t = static_cast<float>(t / sum);
+  }
+  holes.assign(static_cast<std::size_t>(std::ceil(kRadiationTaps * fast / kTableRate)), 0.f);
+  size = static_cast<int>(holes.size() + lower.size()) - 1;
+  outside.assign(static_cast<std::size_t>(size), 0.f);
+  past.assign(static_cast<std::size_t>(2 * size), 0.f);
+
+  const double w = std::tan(kPi * kSteadyHz / rate), q = std::sqrt(2.0);
+  b0 = 1 / (1 + q * w + w * w);
+  a1 = 2 * (w * w - 1) * b0;
+  a2 = (1 - q * w + w * w) * b0;
+  alive = false;
+}
+
+// What the open holes and the bell do to the wave, and the low-pass, as one filter.
+void Clarinet::hearFrom(const AirColumn& column) {
+  const int n = static_cast<int>(holes.size());
+  readTable(column.radiation, kRadiationTaps, kTableRate / (rate * times), holes.data(), n);
+  std::fill(outside.begin(), outside.end(), 0.f);
+  for (std::size_t j = 0; j < lower.size(); ++j)
+    for (int i = 0; i < n; ++i) outside[static_cast<std::size_t>(i) + j] += holes[static_cast<std::size_t>(i)] * lower[j];
+}
+
+void Clarinet::start(int instrument, int midi, double loudness, double ratio, const Style& style, std::uint32_t seed) {
+  if (!playable(instrument, midi)) return;
+  const AirColumn& column = columnOf(instrument, midi);
+  ratioNow = ratioGoal = ratio;
+  ratioSteps = 0;
+  steps = 0;
+  retune = false;
+  note.start(instrument, midi, loudness, style);
+  tube.start(instrument, column, ratio, {0, holdFor(instrument, midi, loudness).opening}, seed);
+  tube.setNoise(style.noise);
+  hearFrom(column);
+  std::fill(past.begin(), past.end(), 0.f);
+  at = 0;
+  used = Tube::kStep;
+  quiet = 0;
+  x1 = x2 = y1 = y2 = 0;
+  alive = true;
+}
+
+void Clarinet::moveTo(double loudness, double ratio, double seconds) {
+  if (!alive) return;
+  note.moveTo(loudness, seconds);
+  if (ratio == ratioGoal) return;
+  ratioGoal = ratio;
+  ratioSteps = std::max(static_cast<int>(std::lround(seconds * tube.sampleRate() / Tube::kStep)), 1);
+}
+
+void Clarinet::render(float* out, int frames) {
+  for (int i = 0; i < frames; ++i) {
+    if (!alive) { out[i] = 0; continue; }
+    for (int k = 0; k < times; ++k) {
+      if (used == Tube::kStep) {
+        if (ratioSteps > 0) {
+          ratioNow += (ratioGoal - ratioNow) / ratioSteps--;
+          retune = true;
+        }
+        if (++steps % 2 == 0 && retune) {   // not every step: it costs about as much as playing one
+          tube.setRatio(ratioNow);
+          retune = false;
+        }
+        tube.run(note.next(), wave);
+        used = 0;
+      }
+      past[static_cast<std::size_t>(at)] = past[static_cast<std::size_t>(at + size)] = wave[used++];
+      if (++at == size) at = 0;
+    }
+    const double x = dot(outside.data(), past.data() + at, size);
+    const double y = b0 * (x - 2 * x1 + x2) - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    out[i] = static_cast<float>(y);
+    quiet = std::abs(y) < kRungOut ? quiet + 1 : 0;
+    if (!note.blowing() && quiet > kRungOutTime * rate) alive = false;
+  }
+}
+
+}  // namespace clarinet
