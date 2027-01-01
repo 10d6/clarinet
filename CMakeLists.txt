@@ -23,6 +23,8 @@ if(NOT SYNTHKIT_WASM AND NOT SYNTHKIT_PLUGIN)
   add_test(NAME clarinet_model COMMAND clarinet_model_test "${CMAKE_CURRENT_SOURCE_DIR}")
   add_executable(clarinet_play tools/play.cpp ${MODEL})      # the model on its own
   target_compile_features(clarinet_play PRIVATE cxx_std_20)
+  add_executable(clarinet_even tools/even.cpp ${MODEL})      # writes src/model/Loudness.h
+  target_compile_features(clarinet_even PRIVATE cxx_std_20)
   add_executable(clarinet_tune tools/tune.cpp ${MODEL})      # writes src/model/Tuning.h
   target_compile_features(clarinet_tune PRIVATE cxx_std_20)
   add_executable(clarinet_speed tools/speed.cpp ${MODEL})

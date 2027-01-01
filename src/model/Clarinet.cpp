@@ -61,7 +61,10 @@ void Clarinet::start(int instrument, int midi, double loudness, double ratio, co
   steps = 0;
   retune = false;
   note.start(instrument, midi, loudness, style);
-  tube.start(instrument, column, ratio, {0, holdFor(instrument, midi, loudness).opening, 0}, seed);
+  const Hold hold = style.hold ? *style.hold : holdFor(instrument, midi, loudness);
+  tube.start(instrument, column, ratio, {0, hold.opening}, seed);
+  gain = hold.gain;
+  gainStep = 0;
   tube.setNoise(style.noise);
   hearFrom(column);
   std::fill(past.begin(), past.end(), 0.f);
@@ -93,7 +96,9 @@ void Clarinet::render(float* out, int frames) {
           tube.setRatio(ratioNow);
           retune = false;
         }
-        tube.run(note.next(), wave);
+        const Hold hold = note.next();
+        gainStep = (hold.gain - gain) * times / Tube::kStep;
+        tube.run(hold, wave);
         used = 0;
       }
       past[static_cast<std::size_t>(at)] = past[static_cast<std::size_t>(at + size)] = wave[used++];
@@ -102,7 +107,8 @@ void Clarinet::render(float* out, int frames) {
     const double x = dot(outside.data(), past.data() + at, size);
     const double y = b0 * (x - 2 * x1 + x2) - a1 * y1 - a2 * y2;
     x2 = x1; x1 = x; y2 = y1; y1 = y;
-    out[i] = static_cast<float>(y);
+    gain += gainStep;
+    out[i] = static_cast<float>(y * gain);
     quiet = std::abs(y) < kRungOut ? quiet + 1 : 0;
     if (!note.blowing() && quiet > kRungOutTime * rate) alive = false;
   }

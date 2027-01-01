@@ -30,6 +30,7 @@ struct Hold {
   double breath = 0;       // Pa in the mouth
   double opening = 6e-4;   // m between the lips' reed and the mouthpiece, at rest
   double nudge = 0;        // how much the breath swings at the note's own pitch, a fraction
+  double gain = 1;         // on the sound outside: evens the notes out. Not for the tube
 };
 
 class Tube {

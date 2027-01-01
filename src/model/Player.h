@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Loudness.h"
 #include "Tube.h"
 #include "Tuning.h"
 
@@ -16,36 +17,71 @@ inline bool playable(int instrument, int midi) {
 
 inline const AirColumn& columnOf(int instrument, int midi) { return kRanges[instrument].columns[midi - kRanges[instrument].lowest]; }
 
+inline constexpr int kBreak[kInstruments] = {69, 68, 57};   // the lowest note of the clarion
+
 // The lowest breath (Pa) that sounds a note with the lips this far open (mm).
 inline double threshold(int instrument, int midi, double opening) {
   const Lips& lips = kLips[instrument];
   const int* t = kRanges[instrument].threshold[midi - kRanges[instrument].lowest];
-  int i = 0;
-  while (i < lips.openings - 2 && opening > lips.opening[i + 1]) ++i;
+  int below = -1, above = -1;   // the nearest openings at which the note sounds: a few have gaps
+  for (int i = 0; i < lips.openings; ++i) {
+    if (!t[i]) continue;
+    if (lips.opening[i] <= opening) below = i;
+    else if (above < 0) above = i;
+  }
   // Where a note never sounds, three quarters of what shuts the reed: as far as the search went.
-  const auto at = [&](int k) { return t[k] ? t[k] : 0.75e-3 * kReeds[instrument].stiffness * lips.opening[k]; };
-  const double part = std::clamp((opening - lips.opening[i]) / (lips.opening[i + 1] - lips.opening[i]), 0.0, 1.0);
-  return at(i) + (at(i + 1) - at(i)) * part;
+  if (below < 0 && above < 0) return 0.75e-3 * kReeds[instrument].stiffness * opening;
+  if (below < 0) return t[above];
+  if (above < 0) return t[below] * std::max(opening / lips.opening[below], 1.0);   // roughly in proportion
+  return t[below] + (t[above] - t[below]) * (opening - lips.opening[below]) / (lips.opening[above] - lips.opening[below]);
 }
 
-// The bass's top two notes need wider lips than the others and stop if blown harder. So
-// they have one loudness, for now (docs/PLAN.md, PR 7).
-inline constexpr int kBassTop = 69;
-inline constexpr double kBassTopOpening[2] = {1.0, 1.14}, kBassTopMargin = 0.02;   // mm; a fraction
+// How the player goes from softest to loudest, for the low register and the clarion: the lips' opening
+// (mm) and the breath over the threshold (a fraction) at effort 0, 0.5 and 1. The research has two sets that
+// meet at the break and blows the loud clarion at twice its threshold, which made it 20 dB too bright on top.
+// Here loud is wide lips and little more breath, for every note (docs/PLAN.md, PR 4).
+struct Effort { double opening[3], margin[3]; };
+inline constexpr Effort kEffort[kInstruments][2] = {
+  {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.10, 0.18}}},
+  {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.10, 0.18}}},
+  {{{0.40, 0.44, 1.20}, {0.01, 0.27, 0.36}}, {{0.80, 0.88, 1.40}, {0.01, 0.12, 0.20}}},
+};
+inline constexpr int kBlend = 4;   // semitones to each side of the break over which one set becomes the other
 
-// loudness: 0 = pp, 0.5 = mf, 1 = ff.
-inline Hold holdFor(int instrument, int midi, double loudness) {
-  const Setting* s = kSettings[instrument][columnOf(instrument, midi).clarion];
-  const double y = std::clamp(loudness, 0.0, 1.0) * 2;
+// The B flat's and A's top four notes turn harsh if blown harder than this; and with the lips wider than this,
+// the topmost has no threshold to go by (docs/PLAN.md, PR 4).
+inline constexpr int kTopNotes = 4;
+inline constexpr double kTopMargin = 0.11, kTopOpening = 0.75;   // a fraction; mm
+
+// The bass's top two notes stop if blown harder than this.
+inline constexpr int kBassTop = 69;
+inline constexpr double kBassTopOpening = 1.14, kBassTopMargin = 0.02;   // mm; a fraction
+
+inline Hold holdAt(int instrument, int midi, double effort) {
+  const Effort &low = kEffort[instrument][0], &high = kEffort[instrument][1];
+  const double y = std::clamp(effort, 0.0, 1.0) * 2;
   const int i = y < 1 ? 0 : 1;
-  const double part = y - i;
-  double opening = s[i].opening + (s[i + 1].opening - s[i].opening) * part;
-  double margin = s[i].margin * std::pow(s[i + 1].margin / s[i].margin, part);
+  const double part = y - i, x = std::clamp((midi - (kBreak[instrument] - 0.5)) / (2.0 * kBlend) + 0.5, 0.0, 1.0);
+  const auto mix = [](double a, double b, double t) { return a + (b - a) * t; };
+  double opening = mix(mix(low.opening[i], low.opening[i + 1], part), mix(high.opening[i], high.opening[i + 1], part), x);
+  double margin = std::exp(mix(mix(std::log(low.margin[i]), std::log(low.margin[i + 1]), part), mix(std::log(high.margin[i]), std::log(high.margin[i + 1]), part), x));
+  if (instrument != kBass && midi > kRanges[instrument].highest - kTopNotes) margin = std::min(margin, kTopMargin);
+  if (instrument != kBass && midi == kRanges[instrument].highest) opening = std::min(opening, kTopOpening);
   if (instrument == kBass && midi >= kBassTop) {
-    opening = std::max(opening, kBassTopOpening[midi - kBassTop]);
+    opening = std::max(opening, kBassTopOpening);
     margin = std::min(margin, kBassTopMargin);
   }
   return {threshold(instrument, midi, opening) * (1 + margin), opening * 1e-3};
+}
+
+// loudness: 0 = pp, 0.5 = mf, 1 = ff. Equal steps sound equally far apart, on every note.
+inline Hold holdFor(int instrument, int midi, double loudness) {
+  const Loudness& t = kLoudness[instrument][midi - kRanges[instrument].lowest];
+  const double y = std::clamp(loudness, 0.0, 1.0) * (kLoudnessSteps - 1);
+  const int i = std::min(static_cast<int>(y), kLoudnessSteps - 2);
+  Hold h = holdAt(instrument, midi, t.effort[i] + (t.effort[i + 1] - t.effort[i]) * (y - i));
+  h.gain = std::pow(10, (t.gain[i] + (t.gain[i + 1] - t.gain[i]) * (y - i)) / 20);
+  return h;
 }
 
 // A real player's pitch at pp and ff, in cents from mf: louder is flatter, mostly. Medians of the University of
@@ -67,16 +103,20 @@ inline double ratioFor(int instrument, int midi, double asked, double loudness, 
 
 // How a note is begun and held. The defaults are a machine's: nothing random.
 struct Style {
-  double tongue = 1;   // 0 breathed, over 30 ms; 1 as the research tongues; up to 1.5, harder
+  double tongue = 1;   // 0 breathed, over 30 ms; 1 an ordinary tongue; up to 1.5, with an accent
   double noise = 0;    // breath noise: 1 as in the research
+  const Hold* hold = nullptr;   // instead of the tables', for tests and fitting
 };
-inline constexpr double kBreathedRise = 0.03;   // s
+inline constexpr double kBreathedRise = 0.03, kTonguedRise = 0.008;   // s
 // As a note starts the breath swings a little at the note's own pitch, so that it is
 // going before another resonance can take over. The research has nothing like it, and its
 // top notes often drop to the low register. A device, not something measured on a player.
 struct Nudge { double depth, periods, longest; };   // longest: s
-inline constexpr Nudge kNudge[kInstruments] = {{0.25, 20, 0.05}, {0.25, 20, 0.05}, {0.5, 20, 0.15}};
-inline constexpr double kHardExtra = 0.4;           // more breath in the hardest tongue, a fraction
+inline constexpr Nudge kNudge[kInstruments] = {{0.25, 20, 0.05}, {0.25, 20, 0.05}, {0.2, 20, 0.15}};
+inline constexpr double kBassLowNudge = 0.4, kBassTopNudge = 0.5;   // the bass's low register is slow without, and its top three notes need it
+// More breath in the hardest tongue, a fraction. An ordinary one has none: the research's 30 % and 4 ms made the reed
+// slap shut as soft notes began, a burst of noise that real players don't make.
+inline constexpr double kHardExtra = 0.12;
 
 inline double risen(double x) { return 0.5 - 0.5 * std::cos(kPi * std::clamp(x, 0.0, 1.0)); }
 
@@ -88,13 +128,16 @@ class Note {
   void start(int instrument_, int midi_, double loudness, const Style& style) {
     instrument = instrument_;
     midi = midi_;
-    now = goal = holdFor(instrument, midi, loudness);
+    now = goal = style.hold ? *style.hold : holdFor(instrument, midi, loudness);
     left = 0;
     time = 0;
     stopping = -1;
     const double t = std::clamp(style.tongue, 0.0, 1.0), hard = std::clamp(style.tongue - 1, 0.0, 0.5) * 2;
-    rise = kBreathedRise * std::pow(kTongueRise / kBreathedRise, t);
-    extra = (t * kTongueExtra + hard * kHardExtra) * (1 - std::clamp(loudness, 0.0, 1.0));
+    rise = kBreathedRise * std::pow(kTonguedRise / kBreathedRise, t);
+    extra = hard * kHardExtra * (1 - std::clamp(loudness, 0.0, 1.0));
+    nudge = kNudge[instrument].depth;
+    if (instrument == kBass && midi < kBreak[kBass]) nudge = kBassLowNudge;
+    if (instrument == kBass && midi >= kBassTop - 1) nudge = kBassTopNudge;
     nudgeTime = std::min(kNudge[instrument].periods / nominalHz(midi), kNudge[instrument].longest);
   }
 
@@ -115,6 +158,7 @@ class Note {
     if (left > 0) {
       now.breath += (goal.breath - now.breath) / left;
       now.opening += (goal.opening - now.opening) / left;
+      now.gain += (goal.gain - now.gain) / left;
       --left;
     }
     Hold h = now;
@@ -123,7 +167,7 @@ class Note {
       stopping += 1 / rate;
       h.breath *= std::max(1 - stopping / fall, 0.0);   // straight down: a gentler start is heard as a late key-up
     }
-    h.nudge = kNudge[instrument].depth * std::max(1 - time / nudgeTime, 0.0);
+    h.nudge = nudge * std::max(1 - time / nudgeTime, 0.0);
     return h;
   }
 
@@ -132,6 +176,7 @@ class Note {
   int instrument = 0, midi = 60;
   Hold now, goal;
   int left = 0;
+  double nudge = 0;
   double time = 0, rise = 0.004, extra = 0, nudgeTime = 0.02;
   double stopping = -1, fall = 0;
 };
