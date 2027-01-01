@@ -348,7 +348,14 @@ column (bass 16), the research's own suggestion.
 - **A tick at 190 ms on every note,** 8 dB over the breath, since PR 5: the last 2 % of the raised harmonics' fade-in came at once. Found in a picture of the starts, not by a test.
 - **Breath stops with the blowing,** a little before the tone, as on the recordings.
 - **Breath** (0 to 200 %) is a parameter. 100 is Iowa's player. It changes what is heard, not what drives the reed, so notes speak the same at 0.
-- **Left over:** at mf the lowest notes have 10 dB too much above 12 kHz, held or starting.
+- **How real breath changes with loudness** (Iowa, room hiss subtracted): from mf to ff it gains 3 to 6 dB on the note, most above 5 kHz. From pp to mf it grows about as the note does, so
+  against the note it stays put; the lowest notes' is even stronger at pp. But that much was too much to the owner's ear when soft, so the model departs from the recordings there:
+  12 dB less against the note at pp, 0 at mf, 4 more at ff (`kBreathSoft`, `kBreathLoud`). The breath in the tube goes the same way (`kTubeNoiseSoft`);
+  on soft low notes it had been up to 12 dB stronger against the note than at mf.
+- **What it is like:** broad, strongest below 3 kHz, 5 to 10 dB less above; stronger against low notes than high ones; pulsing slightly with the note; and never even. It wanders by 1 to 2 dB,
+  each rise or fall about a tenth of a second, low and high air each in its own way. The model's was as even as tape hiss, and now wanders too (`kFlutter`). Recorded breath also follows
+  the tone's own small swells a little (correlation 0.3 to 0.4): for 7b.
+- **Soft notes start up to 60 % more slowly** (`kSoftRise`): with less breath to cover it, the tick was back.
 
 ## Listening log
 
@@ -365,3 +372,4 @@ column (bass 16), the research's own suggestion.
 | PR 5, third round | "Sounds great except for some noise introduced around A4-B4." The attack could use work, maybe nearer the end | A hiss at 3 kHz from the matching, and a second vibration of the reed on A4 and A♯4, older than that | Both mended in PR 5. Attacks: PR 7 |
 | PR 6 | "The slurs sound fine." The noise on A4 and A♯4 is "still there". Not sure what Glide is for | A narrow hump of hiss at 3 kHz, missed by summing too wide a band | Mended in PR 6, with a test. Next: attacks (PR 7) |
 | PR 6, hiss mended | "The noise is mostly gone, but I hear a click on the attack for those notes." Attacks in general: "just a little bit of breathiness that's missing" | A tick of the tube ringing, alone in silence; real breath starts 50 to 80 ms before the tone, the model's crept in with it | PR 7 |
+| PR 7, first round | A4 and A♯4 clean. Breath good at medium and loud, "too much at lower velocities". The sustain is flat | Breath kept its place against the note at every loudness, and was perfectly even | Scales with loudness and flutters (PR 7). Sustain: 7b |

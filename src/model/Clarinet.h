@@ -41,6 +41,7 @@ class Clarinet {
  private:
   static constexpr int kReach = 20;        // output samples to each side of the filter that lowers the rate
   void hearFrom(const AirColumn& column);
+  void blowNoise(double loudness);
   void finger(int midi, double loudness, double ratio);
   Tone& tone() { return tones[mine]; }
   double rate = 48000;

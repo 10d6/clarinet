@@ -392,7 +392,7 @@ static void ticks(double rate) {
         if (level[3] < least) { least = level[3]; barest = name(k, midi, loudness); }
       }
     std::printf("%s ticks: %.1f dB over the breath that follows at most (%s); breath after 15 ms at least %.0f dB (%s)\n", kNames[k], most, worst.c_str(), least, barest.c_str());
-    check(most < 8 && least > -62, std::string(kNames[k]) + ": no tick before the note");
+    check(most < 8 && least > -70, std::string(kNames[k]) + ": no tick before the note");
   }
 }
 

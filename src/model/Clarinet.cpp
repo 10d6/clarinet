@@ -73,8 +73,7 @@ void Clarinet::start(int instrument_, int midi_, double loudness, double ratio, 
   tube.start(instrument, column, ratio, {0, hold.opening}, seed);
   gain = hold.gain;
   gainStep = 0;
-  noiseShare = upper(instrument, midi) ? kUpperNoise : 1;
-  tube.setNoise(style.noise * noiseShare);
+  blowNoise(loudness);
   hearFrom(column);
   hzNow = hzGoal = soundingHz(instrument, midi, ratio, loudness);
   tone().start(instrument, midi, hzNow, loudness, seed, style.voiced);
@@ -107,8 +106,7 @@ void Clarinet::finger(int midi_, double loudness, double ratio) {
   ratioNow = ratioGoal = ratio;
   ratioSteps = 0;
   retune = false;
-  noiseShare = upper(instrument, midi) ? kUpperNoise : 1;
-  tube.setNoise(style.noise * noiseShare);
+  blowNoise(loudness);
   hzNow = hzGoal = soundingHz(instrument, midi, ratio, loudness);
   gain = holdFor(instrument, midi, loudness).gain;
   heard[mine] = heard[1 - mine];
@@ -116,6 +114,11 @@ void Clarinet::finger(int midi_, double loudness, double ratio) {
   tone().start(instrument, midi, hzNow, loudness, static_cast<std::uint32_t>(midi) * 2654435761u + steps, style.voiced);
   tone().setAir(style.noise * breath);
   tone().follow(last);
+}
+
+void Clarinet::blowNoise(double loudness) {
+  noiseShare = (upper(instrument, midi) ? kUpperNoise : 1) * std::exp2((1 - std::clamp(loudness, 0.0, 1.0)) * kTubeNoiseSoft * 0.1660964);
+  tube.setNoise(style.noise * noiseShare);
 }
 
 void Clarinet::moveTo(double loudness, double ratio, double seconds) {
@@ -126,6 +129,7 @@ void Clarinet::moveTo(double loudness, double ratio, double seconds) {
     return;
   }
   note.moveTo(loudness, seconds);
+  blowNoise(loudness);
   tone().setLoudness(loudness);
   const double hz = soundingHz(instrument, midi, ratio, loudness);
   if (ratio == ratioGoal && hz == hzGoal) return;

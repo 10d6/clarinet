@@ -46,10 +46,17 @@ inline double evensDown(int instrument, int midi) {
 inline constexpr double kSquared[kInstruments] = {0.045, 0.045, 0.018}, kCubed[kInstruments] = {0.010, 0.010, 0.004};
 
 // Breath noise. The tube's own is 20 to 40 dB short below 2 kHz, where the real clarinet's is even
-// from 200 Hz up to `corner`, and `above` times that further up. Level against the note's once it is there; `loud`: how
-// much more there is at ff than at mf. The second level is for the clarion.
-struct Breath { double level, clarion, loud, corner, above; };
-inline constexpr Breath kBreath[kInstruments] = {{0.028, 0.0135, 1.4, 4000, 0.4}, {0.028, 0.0135, 1.4, 4000, 0.4}, {0.040, 0.040, 1.4, 4000, 0.3}};
+// from 200 Hz up to `corner`, and `above` times that further up. Level against the note's once it is there, at mf. The
+// second level is for the clarion.
+struct Breath { double level, clarion, corner, above; };
+inline constexpr Breath kBreath[kInstruments] = {{0.028, 0.0135, 4000, 0.4}, {0.028, 0.0135, 4000, 0.4}, {0.040, 0.040, 4000, 0.3}};
+// How much more or less than that, in dB, at ff and at pp. Recorded, it gains 3 to 6 dB on the note from mf to ff. From mf to
+// pp it keeps its place, as far as the room's hiss lets one tell; but so much was too much to the owner's ear.
+inline constexpr double kBreathLoud = 4, kBreathSoft = -12;
+// It is never even: recorded, it wanders by 1 to 2 dB over a tenth of a second and by about as much more slowly, below the
+// corner and above it each in its own way. Even, it is heard as hiss. dB, and s.
+struct Flutter { double db, seconds; };
+inline constexpr Flutter kFlutter[2] = {{0.8, 0.1}, {1.0, 0.4}};
 
 // A start has more air below 5 kHz than the held note: by 4 to 6 dB on Iowa's clarinet, and 10 on the first three notes of the
 // clarion. How much more, as a fraction, and how fast it goes, s.
@@ -63,6 +70,7 @@ class Tone {
   // The only call that allocates.
   void prepare(double sampleRate) {
     rate = sampleRate;
+    for (int i = 0; i < 2; ++i) flutterBy[i] = 1 - std::exp(-kVoiceEvery / (kFlutter[i].seconds * rate));
     puffFades = std::exp(-1 / (kPuffFades * rate));
     begin = 1 - std::exp(-kVoiceEvery / (kVoiceBegins * rate));
     glide = 1 - std::exp(-kVoiceEvery / (0.015 * rate));
@@ -82,6 +90,11 @@ class Tone {
     for (int i = 0; i < 2; ++i) { above[i] = last.above[i]; hiss[i] = last.hiss[i]; sizzle[i] = last.sizzle[i]; }
     ring = last.ring;
     blowing = last.blowing;
+    for (int b = 0; b < 2; ++b) {
+      for (int i = 0; i < 2; ++i) flutter[b][i] = last.flutter[b][i];
+      fluttering[b] = last.fluttering[b];
+      flutterGoal[b] = last.flutterGoal[b];
+    }
     puff = last.puff;   // no tongue, no puff
     ringLevel = last.ringLevel;
     begun = kSlurBegins;
@@ -100,6 +113,7 @@ class Tone {
     breath = midi < (instrument == kBass ? 57 : instrument == kA ? 68 : 69) ? kBreath[kind].level : kBreath[kind].clarion;
     random = seed * 747796405u + 2891336453u;
     blowing = blown = ringLevel = 0;
+    for (auto& band : flutter) for (double& f : band) f = white() / noiseScale * 1.7320508;
     const int clarion = instrument == kBass ? 57 : instrument == kA ? 68 : 69;
     puff = midi >= clarion && midi < clarion + 3 ? kPuffOverBreak : kPuff;
     std::fill(past.begin(), past.end(), 0.f);
@@ -164,14 +178,25 @@ class Tone {
     if (++count >= kVoiceEvery) {
       count = 0;
       loud += (loudGoal - loud) * glide;
+      for (int band = 0; band < 2; ++band) {
+        double db = 0;
+        for (int i = 0; i < 2; ++i) {
+          double& f = flutter[band][i];
+          f += -f * flutterBy[i] + std::sqrt(2 * flutterBy[i]) * white() / noiseScale * 1.7320508;
+          db += kFlutter[i].db * f;
+        }
+        flutterGoal[band] = std::exp2(db * 0.1660964);
+      }
       begun = begun > 0.9995 ? 1 : begun + (1 - begun) * begin;
       if (begun < 1 || voicedBegun < 1 || std::abs(loud - voicedLoud) > 0.004 || std::abs(pitch / voicedPitch - 1) > 0.0005) voice();
     }
     for (int i = 0; i < used; ++i) x = voices[active[i]].run(x);
 
     blowing += (blown - blowing) * soon;
+    for (int i = 0; i < 2; ++i) fluttering[i] += (flutterGoal[i] - fluttering[i]) * soon;
     const Breath& b = kBreath[kind];
-    const double w = hiss[0].run(white()), noise = above4k * w + (1 - above4k) * (1 + puff) * hiss[1].run(w);
+    const double w = hiss[0].run(white()), low = hiss[1].run(w);
+    const double noise = above4k * (w - low) * fluttering[1] + (above4k + (1 - above4k) * (1 + puff)) * low * fluttering[0];
     puff *= puffFades;
     // A little of the noise comes in pulses, with the note.
     return x + noise * breath * louder * air * (blowing + 0.1 * x);
@@ -194,7 +219,7 @@ class Tone {
     voicedLoud = loud;
     voicedPitch = pitch;
     voicedBegun = begun;
-    louder = std::pow(kBreath[kind].loud, 2 * loud - 1);
+    louder = std::pow(10, (loud > 0.5 ? kBreathLoud * (2 * loud - 1) : kBreathSoft * (1 - 2 * loud)) / 20);
     // The B flat's four lowest notes have 8 dB less of the breath's top, except when loud.
     above4k = kBreath[kind].above * (lowest4 ? 0.4 + 0.6 * std::max(2 * loud - 1, 0.0) : 1);
     const int from = loud < 0.5 ? 0 : 1;
@@ -242,6 +267,7 @@ class Tone {
   double places[kVoiceBands] = {}, own = 440, pitch = 440, loud = 0.5, loudGoal = 0.5, voicedLoud = 0.5, voicedPitch = 440, glide = 0.1, breath = 0, above4k = 0.4;
   double begun = 1, voicedBegun = 1, begin = 0.03;   // 0 to 1 as a note begins
   int active[kVoiceBands] = {}, bands = 0, used = 0, count = 0;
+  double flutter[2][2] = {}, flutterBy[2] = {}, fluttering[2] = {1, 1}, flutterGoal[2] = {1, 1};   // below the corner and above it
   double puff = 0, puffFades = 0.9998, soon = 0.02;
   double blowing = 0, blown = 0, ringLevel = 0, quick = 0.002, louder = 1, air = 1, noiseScale = 1.732;
   int kind = 0;
