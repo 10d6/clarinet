@@ -151,8 +151,6 @@ inline constexpr int kDipLeap = 5;   // semitones down, in either register: the 
 // need, take up to 0.4 s to grow. It comes in over `kSlurNudgeRise`: any faster is heard as a click.
 inline constexpr double kSlurNudge[kInstruments] = {0.2, 0.2, 0.2}, kSlurNudgePeriods = 40, kSlurNudgeRise = 0.01;   // s
 inline constexpr double kSlurStepNudge = 0.07;   // a step needs less, and in trills, runs and glides it never stops and would make them bright
-// The B flat's and A's top four notes squeak with that much when soft, and don't speak with less when loud.
-inline constexpr double kSlurTopNudge = 0.05;   // up to half loudness; from there it grows to kSlurNudge
 
 inline double risen(double x) { return 0.5 - 0.5 * std::cos(kPi * std::clamp(x, 0.0, 1.0)); }
 
@@ -195,8 +193,6 @@ class Note {
     if (down && dip >= 1) dip = 0;   // one still going goes on: starting again, here and below, would be a jump
     swings = kSlurNudge[instrument];
     if (instrument == kBass && midi >= kBassTop - 1) swings = kBassTopNudge;
-    if (instrument != kBass && midi > kRanges[instrument].highest - kTopNotes)
-      swings = kSlurTopNudge + (leap < kDipLeap ? 0 : (swings - kSlurTopNudge) * loud);
     if (dip <= 0) eases = kBreakDip[instrument] + (kBreakDipLoud[instrument] - kBreakDip[instrument]) * loud;
     if (leap <= 2) swings = std::min(swings, kSlurStepNudge);
     swung = swingNow;
@@ -236,6 +232,8 @@ class Note {
       const double in = risen(swing / kSlurNudgeRise);
       swingNow = (swung + (swings - swung) * in) * std::max(1 - swing / swingTime, 0.0);
       h.nudge = std::max(h.nudge, swingNow);
+      // The top notes squeak if it takes the breath any higher, so there it swings below.
+      if (instrument != kBass && midi > kRanges[instrument].highest - kTopNotes) h.breath *= 1 - swingNow;
     }
     return h;
   }

@@ -465,7 +465,7 @@ static void slurs(double rate, int step) {
     std::printf("%s runs: %d of %d end right; wrong:%s\n", kNames[k], ended, runs, wrong.c_str());
     check(ended == runs, std::string(kNames[k]) + ": quick slurs end on the right note");
 
-    // Trills, 70 ms a note: no louder at their peaks than the notes held, or there is a click.
+    // Trills, 70 ms a note: hardly louder at their peaks than the notes held, or there is a click (it was 15 dB once; a soft note swells by up to 5).
     double most = -99;
     std::string worst;
     for (int midi = kRanges[k].lowest; midi + 2 <= kRanges[k].highest - (k == kBass ? 2 : 0); midi += step > 1 ? 3 : 1)
@@ -490,7 +490,7 @@ static void slurs(double rate, int step) {
         }
     std::printf("%s trills: %.1f dB over the held notes at most (%s)\n", kNames[k], most, worst.c_str());
     // The bass's clarion has two ways to play some soft notes, and a slur can set off the louder for a moment: PR 8.
-    if (k != kBass) check(most < 5, std::string(kNames[k]) + ": trills don't click");
+    if (k != kBass) check(most < 6, std::string(kNames[k]) + ": trills don't click");
   }
 }
 

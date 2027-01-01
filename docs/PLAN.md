@@ -322,7 +322,8 @@ column (bass 16), the research's own suggestion.
 - **The research's recipe alone is too slow.** Its 90 % breath dip over the break left a gap of 50 dB, and soft notes, blown 1 % over what they need, took up to 0.4 s to grow back.
   The start's ripple at the new pitch cures that, as on the flute, and then a dip of 30 % for 30 ms is enough (50 at ff; the bass 70 to 80).
 - **The dip is needed on leaps down in the low register too,** not only over the break: loud ones onto the lowest note stuck a twelfth too high. So from 5 semitones down.
-- **The ripple must come in gently,** over 10 ms, and be small for steps (7 %, not 20) and for the top four notes when soft, which squeak.
+- **The ripple must come in gently,** over 10 ms, and be small for steps (7 %, not 20). On the top four notes it swings below the breath, not around it: any higher and they squeak. That also cured two slurs
+  in 4370 that missed the top note, which only the full test found.
 - **Fingers in 8 ms, not 12:** half the dip in level (5 to 10 dB, typically, for a few periods), and sooner there.
 - **Three clicks found on the way,** each from something starting again in mid-swing: the ripple's phase, the delay that thins the even harmonics, and both the ripple and the dip
   when slurs follow quickly. Single slurs couldn't show the last; trills and glides did. `slurs` in the tests now plays trills and quick runs, too.
