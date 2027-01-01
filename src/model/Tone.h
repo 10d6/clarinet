@@ -293,7 +293,7 @@ class Tone {
   int wait = 0, at = 0;
   std::vector<float> past;
   Section sections[3], ring, above[2], hiss[2], sizzle[2];
-  static constexpr double kSlurBegins = 0.5;   // how much of a raised harmonic is there as a slur begins
+  static constexpr double kSlurBegins = 0;   // how much of a raised harmonic is there as a slur begins
   static constexpr double kVoiceBegins = 0.05;   // s
   static constexpr int kVoiceEvery = 64;    // samples between looks at the loudness and pitch
   const Voicing* voicing = nullptr;

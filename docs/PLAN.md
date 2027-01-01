@@ -77,7 +77,7 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
   holes checked against UNSW's measured B♭ curves.
 
 ### 6. Slurs and legato
-- Done: two air columns for 8 ms while the reed plays on, and each fingering's own sound, loudness and matching with it. See "Learned in PR 6".
+- Done: two air columns for 12 to 16 ms while the reed plays on, and each fingering's own sound, loudness and matching with it. See "Learned in PR 6".
 - Legato was already the default mode, with every note tongued; now it slurs. Mono tongues every note.
 
 ### 7. Attacks
@@ -322,10 +322,10 @@ column (bass 16), the research's own suggestion.
 - **The dip is needed on leaps down in the low register too,** not only over the break: loud ones onto the lowest note stuck a twelfth too high. So from 5 semitones down.
 - **The ripple must come in gently,** over 10 ms, and be small for steps (7 %, not 20). On the top four notes it swings below the breath, not around it: any higher and they squeak. That also cured two slurs
   in 4370 that missed the top note, which only the full test found.
-- **Fingers in 8 ms, not 12:** half the dip in level (5 to 10 dB, typically, for a few periods), and sooner there.
+- **Fingers in 8 ms, not 12** (eased, over 12 to 16, since PR 7b)**:** half the dip in level (5 to 10 dB, typically, for a few periods), and sooner there.
 - **Three clicks found on the way,** each from something starting again in mid-swing: the ripple's phase, the delay that thins the even harmonics, and both the ripple and the dip
   when slurs follow quickly. Single slurs couldn't show the last; trills and glides did. `slurs` in the tests now plays trills and quick runs, too.
-- **Slurs quicker than the fingers** wait for the one under way, 8 ms at most, and only the latest counts. Runs at 2 to 14 ms a note end right.
+- **Slurs quicker than the fingers** wait for the one under way, 8 ms (16 since PR 7b) at most, and only the latest counts. Runs at 2 to 14 ms a note end right.
 - **Glide** runs the fingers through the notes between, bending each up to 0.6 of a semitone.
 - **The hiss on key A4 and A♯4 was still there** after PR 5: a hump of noise 10 to 12 dB over the breath around it, a sixth of an octave wide at 2.8 to 3.2 kHz; C5 and A5 had it too. It was the breath noise in
   the tube, raised by the ring and the matching. PR 5's check summed the whole band, where the total was no more than the real clarinet's, and passed it. From the break up the tube
@@ -374,6 +374,13 @@ column (bass 16), the research's own suggestion.
   without vibrato. Its limits (a dip of 6.5 dB for 40 ms, a click of 8.5 dB) are set just above what soft notes do at 200 %, so they catch faults, not taste.
 - **Costs** next to nothing: 28 times real time for the B♭ held, 29 without.
 
+- **Clicks in slurs,** there since PR 6 and heard once the held notes had come alive. Most were a tick in the first 5 ms, about 30 dB under the note but above 5 kHz, where nothing else is: the fingers
+  moved in a straight line, and its corners are ticks. They now ease in and out, over 12 ms (16 going down), not 8. Raised harmonics start from nothing, as at a tongued start.
+  The ripple comes in over 20 ms, and is smaller for leaps of up to a fourth: on the A, F4 to G♯4 (keys 65 to 68) had rattled at 12 dB under the note.
+- **A loud slur up to the first clarion notes rattled for 0.1 s,** most on the A. The player now lands 6 % softer and comes back within 0.2 s (`kLandEase`). Only when loud: at mf it makes big leaps worse.
+- **Slurs take 7 to 10 ms longer to land** (45 ms, median). Ticks over 8 dB: 9 % of slurs on the B♭ and 13 on the A before, 1 % now; the rest are mostly down to the lowest two notes. `tick` in the tests.
+  The bass's are another matter, 5 % still: its second way to vibrate (PR 8).
+
 ## Listening log
 
 | Round | The owner heard | What was measured | Change |
@@ -392,3 +399,4 @@ column (bass 16), the research's own suggestion.
 | PR 7, first round | A4 and A♯4 clean. Breath good at medium and loud, "too much at lower velocities". The sustain is flat | Breath kept its place against the note at every loudness, and was perfectly even | Scales with loudness and flutters (PR 7). Sustain: 7b |
 | PR 7, second round | Merged. Left from the round before: "the flatness of the sustain" | Real held notes move by 0.2 to 0.4 dB and about a cent, their upper harmonics by 1 to 5 dB; the model's hardly at all | PR 7b: Wander, and a vibrato to turn on |
 | PR 7b | "Sounding pretty live now." The vibrato is too extreme at the far end, its realistic values "squeezed into a small range on the knob". Is it driven by the model and player technique? | The knob ran evenly to ±40 cents. Only the swell goes through the reed, not the pitch | Now to ±20 cents, finer at the bottom |
+| PR 7b, second round | Lip changes can wait. "The only issue I'm noticing is some clicks in legato mode" | Ticks above 5 kHz in about one slur in ten as the fingers move, and rattles on loud landings above the break | Fingers ease in and out; the player lands softer |

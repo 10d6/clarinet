@@ -513,7 +513,32 @@ static void living(double rate, int step) {
 }
 
 // Slurs: the note slurred to must be the one that sounds, and soon. And runs of quick slurs, some
-// quicker than the fingers' own 8 ms, must end on the last note.
+// quicker than the fingers' own 12 or 16 ms, must end on the last note.
+// A tick as the fingers move: what is above 5 kHz in the loudest 2 ms of the first 120, in dB over the louder of the two notes
+// held. 0 if it is more than 40 dB under the note, where nobody hears it.
+static double tick(const std::vector<float>& x, double rate, int at) {
+  const double w = 2 * kPi * 5000 / rate, c = std::cos(w);   // two high-passes make a 4th-order Butterworth
+  const int s2 = static_cast<int>(0.002 * rate);
+  std::vector<double> high, all;
+  double z[2][2] = {}, highs = 0, sum = 0;
+  for (std::size_t i = 0; i < x.size(); ++i) {
+    double y = x[i];
+    sum += y * y;
+    for (int n = 0; n < 2; ++n) {
+      const double s = std::sin(w) / (2 * (n ? 1.3066 : 0.5412)), b = (1 + c) / 2 / (1 + s), v = b * y + z[n][0];
+      z[n][0] = -2 * b * y + 2 * c / (1 + s) * v + z[n][1];
+      z[n][1] = b * y - (1 - s) / (1 + s) * v;
+      y = v;
+    }
+    highs += y * y;
+    if ((i + 1) % static_cast<std::size_t>(s2) == 0) { high.push_back(highs); all.push_back(sum); highs = sum = 0; }
+  }
+  const auto piece = [&](const std::vector<double>& v, int from, int to) { return std::vector<double>(v.begin() + at / s2 + from, v.begin() + at / s2 + to); };
+  const auto mean = [&](int from, int to) { double s = 0; for (double v : piece(all, from, to)) s += v / (to - from); return s; };
+  const double peak = part(piece(high, -1, 60), 1), held = std::max(part(piece(high, -40, -5), 0.9), part(piece(high, 65, 100), 0.9)), note = std::max(mean(-40, -5), mean(65, 100));
+  return peak > 1e-4 * note ? 10 * std::log10(peak / (held + 1e-30)) : 0;
+}
+
 static void slurs(double rate, int step) {
   Clarinet c;
   c.prepare(rate);
@@ -521,7 +546,7 @@ static void slurs(double rate, int step) {
   for (int k = 0; k < kInstruments; ++k) {
     int right = 0, count = 0;
     std::string wrong, known;
-    std::vector<double> lands;
+    std::vector<double> lands, ticks;
     std::vector<float> x(static_cast<std::size_t>(before + after));
     for (int from = kRanges[k].lowest; from <= kRanges[k].highest; ++from)
       for (int to = kRanges[k].lowest; to <= kRanges[k].highest; ++to) {
@@ -534,6 +559,7 @@ static void slurs(double rate, int step) {
           c.render(x.data() + at, before + after - at);
           const double hz = 440 * std::exp2((to - 69) / 12.0);
           ++count;
+          ticks.push_back(tick(x, rate, at));
           const int n = static_cast<int>(0.25 * rate);
           const Heard h = hear(x.data() + before + after - n, n, hz, rate);
           if (h.right && std::abs(1200 * std::log2(h.hz / hz)) < 40) ++right;
@@ -559,6 +585,9 @@ static void slurs(double rate, int step) {
       }
     std::printf("%s slurs: %d of %d right, there after %.0f ms (median), %.0f (90 %%); wrong:%s; wrong, as known:%s\n", kNames[k], right, count, part(lands, 0.5), part(lands, 0.9), wrong.c_str(), known.c_str());
     check(right == count && part(lands, 0.5) < (k == kBass ? 80 : 50) && part(lands, 0.9) < (k == kBass ? 250 : 130), std::string(kNames[k]) + ": slurs land");
+    const double ticking = 100.0 * static_cast<double>(std::count_if(ticks.begin(), ticks.end(), [](double t) { return t > 8; })) / static_cast<double>(ticks.size());
+    std::printf("%s ticks as the fingers move: over 8 dB in %.1f %% of slurs, %.1f dB at 99 %%\n", kNames[k], ticking, part(ticks, 0.99));
+    if (k != kBass) check(ticking < 2.5, std::string(kNames[k]) + ": slurs don't tick");
 
     std::uint32_t random = 7;
     const auto pick = [&](int n) { random = random * 747796405u + 2891336453u; return static_cast<int>((random >> 16) % static_cast<std::uint32_t>(n)); };

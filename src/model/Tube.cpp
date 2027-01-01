@@ -132,7 +132,8 @@ void Tube::run(const Hold& to, float* wave, int count, double* pressure) {
     // What comes back. The first tap is 0, so the wave being made isn't needed.
     double returned = dot(filter, past.data() + at + size - taps + 1, taps - 1);
     if (fade < 1) {
-      returned = fade * returned + (1 - fade) * dot(left.data(), past.data() + at + size - leftTaps + 1, leftTaps - 1);
+      const double in = 0.5 - 0.5 * std::cos(kPi * fade);
+      returned = in * returned + (1 - in) * dot(left.data(), past.data() + at + size - leftTaps + 1, leftTaps - 1);
       fade = std::min(fade + fadeBy, 1.0);
       if (fade > 1 - 1e-9) fade = 1;
     }

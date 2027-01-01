@@ -93,22 +93,23 @@ void Clarinet::start(int instrument_, int midi_, double loudness, double ratio, 
 
 void Clarinet::slurTo(int midi_, double loudness, double ratio) {
   if (!alive || !playable(instrument, midi_)) return;
-  if (slid < 1) next = {true, midi_, loudness, ratio};   // at most 12 ms; only the latest counts
+  if (slid < 1) next = {true, midi_, loudness, ratio};   // at most 16 ms; only the latest counts
   else finger(midi_, loudness, ratio);
 }
 
 void Clarinet::finger(int midi_, double loudness, double ratio) {
+  const double fingers = midi_ < midi ? kSlurFadeDown : kSlurFade;
   midi = midi_;
   const Tone& last = tone();
   lastGain = gain;
   mine = 1 - mine;
   slid = 0;
-  slideBy = 1 / (kSlurFade * rate);
+  slideBy = 1 / (fingers * rate);
   const AirColumn& column = columnOf(instrument, midi);
   hearFrom(column);
   base = loudness;
   note.slurTo(midi, withLife(loudness));
-  tube.slurTo(column, ratio * lived, kSlurFade);
+  tube.slurTo(column, ratio * lived, fingers);
   tuned = lived;
   ratioNow = ratioGoal = ratio;
   ratioSteps = 0;
@@ -194,7 +195,8 @@ void Clarinet::render(float* out, int frames) {
       const int last = 1 - mine;
       double z = heard[last].process(dot(outsides[last].data(), past.data() + at, size), b0, a1, a2);
       if (style.tone) z = tones[last].process(z);
-      sound = slid * sound + (1 - slid) * z * lastGain;
+      const double in = risen(slid);
+      sound = in * sound + (1 - in) * z * lastGain;
       slid += slideBy;
       if (slid >= 1) {
         slid = 1;
