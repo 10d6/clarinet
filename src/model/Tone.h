@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "Player.h"
 #include "Tables.h"
 #include "Tube.h"
 #include "Voicing.h"
@@ -40,6 +41,15 @@ inline double evensDown(int instrument, int midi) {
   int i = 0;
   while (i < 3 && written > x[i + 1]) ++i;
   return y[i] + (y[i + 1] - y[i]) * (written - x[i]) / (x[i + 1] - x[i]);
+}
+
+// What each harmonic does by itself as a note is held, in dB rms (Player.h's Life has what they do together). Measured on
+// Iowa's B flat, less what the model's breath noise makes of the same measurement: in the low register the even ones move by
+// about 1 and the odd hardly; in the clarion, the more the higher. `n`: which harmonic, from 2.
+inline double harmonicWander(bool clarion, double n) {
+  if (clarion) return std::min(0.35 * (n - 1), 1.7);
+  if (n > 8) return 1.5;
+  return static_cast<int>(std::lround(n)) % 2 == 0 ? 0.8 + 0.06 * n : 0.12 * (n - 1);
 }
 
 // The tones above the ring are its own harmonics: the ring, squared and cubed. Levels are against the ring's.
@@ -103,6 +113,11 @@ class Tone {
   // How hard the player blows now, as the strength of the sound that gives once it is there. The breath is heard from the
   // moment the player blows, before the note is: a real one's is nearly as strong 50 ms before the tone as in it.
   void setBlowing(double b) { blown = b; }
+  void setWander(double amount) {
+    const bool had = wander > 0;
+    wander = amount;
+    if (had != (wander > 0)) voice();
+  }
   void setLoudness(double l) { loudGoal = std::clamp(l, 0.0, 1.0); }
 
   void start(int instrument, int midi, double hz, double loudness, std::uint32_t seed, bool voiced = true) {
@@ -134,6 +149,8 @@ class Tone {
     for (double f = own; bands < kVoiceBands && (bands < kVoiceHarmonics || f < kVoiceTop); ++bands) {
       places[bands] = f;
       voices[bands] = {};
+      drifting[bands] = harmonicWander(midi >= (instrument == kBass ? 57 : instrument == kA ? 68 : 69), f / own);
+      drifts[bands].start(kWanderTime, rate * kWanderBands / (kVoiceEvery * 30.0), random);   // about 30 bands take turns
       f = bands + 1 < kVoiceHarmonics ? f + own : bands + 1 == kVoiceHarmonics ? (kVoiceHarmonics + 0.5) * own * std::exp2(1.0 / 12) : f * std::exp2(1.0 / 6);
     }
     begun = 0;
@@ -188,7 +205,16 @@ class Tone {
         flutterGoal[band] = std::exp2(db * 0.1660964);
       }
       begun = begun > 0.9995 ? 1 : begun + (1 - begun) * begin;
-      if (begun < 1 || voicedBegun < 1 || std::abs(loud - voicedLoud) > 0.004 || std::abs(pitch / voicedPitch - 1) > 0.0005) voice();
+      // Wandering, a few bands a time; all of them if there is more to do.
+      if (wander > 0) {
+        for (int i = 0; i < kWanderBands && used > 0; ++i) {
+          turn = (turn + 1) % used;
+          drifts[active[turn]].next(random);
+          tuneBell(active[turn]);
+        }
+        breathe();
+      }
+      if (begun < 1 || voicedBegun < 1 || std::abs(loud - voicedLoud) > (wander > 0 ? 0.03 : 0.004) || std::abs(pitch / voicedPitch - 1) > 0.0005) voice();
     }
     for (int i = 0; i < used; ++i) x = voices[active[i]].run(x);
 
@@ -219,24 +245,32 @@ class Tone {
     voicedLoud = loud;
     voicedPitch = pitch;
     voicedBegun = begun;
+    breathe();
+    used = 0;
+    if (!voicing) return;
+    for (int i = 0; i < bands; ++i)
+      if (tuneBell(i)) active[used++] = i;
+  }
+  void breathe() {
     louder = std::pow(10, (loud > 0.5 ? kBreathLoud * (2 * loud - 1) : kBreathSoft * (1 - 2 * loud)) / 20);
     // The B flat's four lowest notes have 8 dB less of the breath's top, except when loud.
     above4k = kBreath[kind].above * (lowest4 ? 0.4 + 0.6 * std::max(2 * loud - 1, 0.0) : 1);
+  }
+  // One of the bells. False if it isn't needed.
+  bool tuneBell(int i) {
     const int from = loud < 0.5 ? 0 : 1;
     const double part = loud * 2 - from;
-    used = 0;
-    if (!voicing) return;
-    for (int i = 0; i < bands; ++i) {
-      const bool harmonic = i < kVoiceHarmonics;
-      const double f = harmonic ? places[i] * pitch / own : places[i];   // the harmonics' follow a bend
-      double db = voicing->gain[from][i] * (1 - part) + voicing->gain[from + 1][i] * part;
-      if (db > 0) db *= begun;   // a note's start holds every frequency for a moment: raised, that is a burst
-      if (f > 0.45 * rate || (std::abs(voicing->gain[0][i]) < 0.3 && std::abs(voicing->gain[1][i]) < 0.3 && std::abs(voicing->gain[2][i]) < 0.3)) continue;
-      const double a = std::exp2(db * 0.0830482), w = 2 * kPi * f / rate, c = std::cos(w), s = std::sin(w) / (2 * (harmonic ? 1.2 * (i + 1) : 6.5)), a0 = 1 / (1 + s / a);
-      Section& t = voices[i];
-      t.b0 = (1 + s * a) * a0; t.b1 = t.a1 = -2 * c * a0; t.b2 = (1 - s * a) * a0; t.a2 = (1 - s / a) * a0;
-      active[used++] = i;
-    }
+    const bool harmonic = i < kVoiceHarmonics;
+    const double f = harmonic ? places[i] * pitch / own : places[i];   // the harmonics' follow a bend
+    double db = voicing->gain[from][i] * (1 - part) + voicing->gain[from + 1][i] * part;
+    if (db > 0) db *= begun;   // a note's start holds every frequency for a moment: raised, that is a burst
+    const bool wanders = wander > 0 && i > 0;
+    if (wanders) db += wander * drifting[i] * drifts[i].value();
+    if (f > 0.45 * rate || (!wanders && std::abs(voicing->gain[0][i]) < 0.3 && std::abs(voicing->gain[1][i]) < 0.3 && std::abs(voicing->gain[2][i]) < 0.3)) return false;
+    const double a = std::exp2(db * 0.0830482), w = 2 * kPi * f / rate, c = std::cos(w), s = std::sin(w) / (2 * (harmonic ? 1.2 * (i + 1) : 6.5)), a0 = 1 / (1 + s / a);
+    Section& t = voices[i];
+    t.b0 = (1 + s * a) * a0; t.b1 = t.a1 = -2 * c * a0; t.b2 = (1 - s * a) * a0; t.a2 = (1 - s / a) * a0;
+    return true;
   }
   enum Kind { kLow, kBand, kHigh };
   Section pass(double hz, double q, Kind k) const {
@@ -266,6 +300,10 @@ class Tone {
   Section voices[kVoiceBands];
   double places[kVoiceBands] = {}, own = 440, pitch = 440, loud = 0.5, loudGoal = 0.5, voicedLoud = 0.5, voicedPitch = 440, glide = 0.1, breath = 0, above4k = 0.4;
   double begun = 1, voicedBegun = 1, begin = 0.03;   // 0 to 1 as a note begins
+  double wander = 0, drifting[kVoiceBands] = {};
+  Drift drifts[kVoiceBands];
+  static constexpr int kWanderBands = 4;    // looked at each time
+  int turn = 0;
   int active[kVoiceBands] = {}, bands = 0, used = 0, count = 0;
   double flutter[2][2] = {}, flutterBy[2] = {}, fluttering[2] = {1, 1}, flutterGoal[2] = {1, 1};   // below the corner and above it
   double puff = 0, puffFades = 0.9998, soon = 0.02;

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "Loudness.h"
 #include "Tube.h"
@@ -125,6 +126,76 @@ inline double soundingHz(int instrument, int midi, double ratio, double loudness
   return nominalHz(midi) * std::exp2(std::log2(ratio) * (1 + p.pull) + (p.off[i] + (p.off[i + 1] - p.off[i]) * (y - i)) / 1200);
 }
 
+// Random movement without corners: about 0 by 1 (rms), turning every `seconds` or so.
+class Drift {
+ public:
+  void start(double seconds, double ticksPerSecond, std::uint32_t& random) {
+    by = 1 - std::exp(-1 / (seconds * ticksPerSecond));
+    size = 2 / std::sqrt(by);
+    first = flat(random);
+    now = first;
+  }
+  double value() const { return now; }
+  double next(std::uint32_t& random) {
+    first += (flat(random) * size - first) * by;
+    return now += (first - now) * by;
+  }
+ private:
+  static double flat(std::uint32_t& random) {   // rms 1
+    random = random * 747796405u + 2891336453u;
+    const std::uint32_t w = ((random >> ((random >> 28) + 4)) ^ random) * 277803737u;
+    return (static_cast<double>((w >> 22) ^ w) / 2147483648.0 - 1) * 1.7320508;
+  }
+  double by = 0.01, size = 20, first = 0, now = 0;
+};
+
+// A vibrato of the lips: looser is flatter, and a little louder and brighter. Clarinettists in orchestras hardly use one
+// and no recording of one has been measured, so this is a design.
+struct Vibrato { double depth = 0, rate = 5, delay = 0.3; };   // 1 is 20 cents either way; Hz; s from the start, then it grows
+inline constexpr double kVibratoCents = 20, kVibratoLoudness = 0.05, kVibratoGrows = 0.4;
+
+// A held note is never still. Measured on Iowa's B flat (150 held notes, trends taken out): the level moves by 0.2 dB, 0.4 at pp,
+// and the pitch by 0.3 to 1.2 cents, each way for 0.1 to 0.2 s. The level's comes with the odd harmonics' (3rd 0.3 dB, 5th 0.5, 7th 1),
+// so it is the player's effort that moves: here, the loudness asked for. Tone.h has what each harmonic does by itself.
+inline constexpr double kWanderLoudness = 0.01, kWanderLoudnessSoft = 0.034, kWanderCents = 0.8, kWanderTime = 0.075, kWanderSlowTime = 0.5;
+
+class Life {
+ public:
+  double loudness = 0, cents = 0;   // what to add now
+
+  void start(double ticksPerSecond, std::uint32_t seed) {
+    rate = ticksPerSecond;
+    random = seed * 2654435761u + 12345u;
+    effort.start(kWanderTime, rate, random);
+    slow.start(kWanderSlowTime, rate, random);
+    lips.start(kWanderTime, rate, random);
+    uneven.start(kWanderSlowTime, rate, random);
+    loudness = cents = time = phase = 0;
+  }
+  bool moves() const { return wander > 0 || vibrato.depth > 0 || loudness != 0 || cents != 0; }
+  void tick(double base) {
+    time += 1 / rate;
+    const double in = wander * std::min(time / 0.2, 1.0), soft = std::max(1 - 2 * base, 0.0);   // the start is the tongue's
+    loudness = in * (kWanderLoudness + (kWanderLoudnessSoft - kWanderLoudness) * soft * soft) * (0.85 * effort.next(random) + 0.7 * slow.next(random));
+    cents = in * kWanderCents * lips.next(random);
+    const double odd = uneven.next(random), grown = std::clamp((time - vibrato.delay) / kVibratoGrows, 0.0, 1.0);
+    if (vibrato.depth > 0 && grown > 0) {
+      phase += vibrato.rate * (1 + 0.04 * odd) / rate;
+      phase -= std::floor(phase);
+      const double swing = vibrato.depth * grown * (1 + 0.12 * odd) * std::sin(2 * kPi * phase);
+      cents += kVibratoCents * swing;
+      loudness -= kVibratoLoudness * swing;
+    }
+  }
+  double wander = 0;
+  Vibrato vibrato;
+
+ private:
+  double rate = 750, time = 0, phase = 0;
+  Drift effort, slow, lips, uneven;
+  std::uint32_t random = 1;
+};
+
 // How a note is begun and held. The defaults are a machine's: nothing random.
 struct Style {
   double tongue = 1;   // 0 breathed, over 30 ms; 1 an ordinary tongue; up to 1.5, with an accent
@@ -132,6 +203,8 @@ struct Style {
   bool tone = true;             // false: the bare model, without Tone.h, for tests
   const Hold* hold = nullptr;   // instead of the tables', for tests and fitting
   bool voiced = true;           // false: without Voicing.h, for fitting
+  double wander = 0;            // how unsteady a held note is: 1 as a recorded player's
+  Vibrato vibrato{};
 };
 inline constexpr double kBreathedRise = 0.03, kTonguedRise = 0.016;   // s
 inline constexpr double kSoftRise = 0.6;   // and how much longer at pp: there is less air to cover the tube's ringing, and players are gentler

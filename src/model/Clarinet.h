@@ -12,6 +12,10 @@
 
 namespace clarinet {
 
+inline constexpr int kLifeSteps = 2;            // of the tube's, between looks at what `Life` does. With 4, each step of a vibrato rattled key G5
+inline constexpr double kSoftestStep = 3.3;    // octaves of level for each 1 of loudness: 20 dB, as the tables have it
+inline constexpr double kLifeRetunes = 4.6e-5;  // a ratio, 0.08 cents: less than that isn't worth a new filter
+
 class Clarinet {
  public:
   static constexpr double kLeastRate = 88000;   // of the tube: see docs/PLAN.md
@@ -29,6 +33,8 @@ class Clarinet {
   // To another note in the same breath: other fingers, no tongue. Only while `blowing`.
   void slurTo(int midi, double loudness, double ratio = 1);
   void setBreath(double amount) { breath = amount; tone().setAir(style.noise * breath); }   // of the breath that is heard: 1 as real players'
+  void setWander(double amount) { style.wander = life.wander = amount; for (Tone& t : tones) t.setWander(amount); }
+  void setVibrato(const Vibrato& v) { style.vibrato = life.vibrato = v; }
   void setNoise(double amount) { style.noise = amount; tube.setNoise(amount * noiseShare); tone().setAir(amount * breath); }   // 1 as real players'
   void stop(double seconds) { note.stop(seconds); }
   bool blowing() const { return alive && note.blowing(); }
@@ -42,6 +48,8 @@ class Clarinet {
   static constexpr int kReach = 20;        // output samples to each side of the filter that lowers the rate
   void hearFrom(const AirColumn& column);
   void blowNoise(double loudness);
+  void live();
+  double withLife(double loudness) const { return std::clamp(loudness + life.loudness, 0.0, 1.0); }
   void finger(int midi, double loudness, double ratio);
   Tone& tone() { return tones[mine]; }
   double rate = 48000;
@@ -55,6 +63,8 @@ class Clarinet {
   double lastGain = 1, breath = 1;
   struct { bool waits = false; int midi = 0; double loudness = 0, ratio = 1; } next;   // a slur asked for during a slur
   Style style;
+  Life life;
+  double base = 0.5, lived = 1, tuned = 1, faint = 1;   // the loudness asked for; what `life` does to the pitch now, and when the tube last followed; and to the level below pp
   int instrument = 0, midi = 60;
   double hzNow = 440, hzGoal = 440;
   bool alive = false;

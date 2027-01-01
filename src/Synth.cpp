@@ -42,7 +42,8 @@ struct Player : Voice {
 };
 
 struct ClarinetSynth : Synth {
-  Param instrument, dynamics, velLoudness, attack, velAttack, release, steady, breath;
+  Param instrument, dynamics, velLoudness, attack, velAttack, release, steady, breath, wander;
+  Param vibratoDepth, vibratoRate, vibratoDelay;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"B♭", "A", "Bass"}).group("Playing");   // as clarinet::Instrument: add to the end only
@@ -53,7 +54,11 @@ struct ClarinetSynth : Synth {
     velAttack = b.add("attack.vel").name("Velocity to Attack").range(0, 100).def(50).unit("%").group("Playing");
     release = b.add("release").name("Release").range(0.05, 0.8).log().def(0.22).unit("s").group("Playing");
     breath = b.add("breath").name("Breath").range(0, 200).def(100).unit("%").modulatable().group("Player");
+    wander = b.add("wander").name("Wander").range(0, 200).def(100).unit("%").modulatable().group("Player");
     steady = b.add("steady").name("Pitch Correction").range(0, 100).def(50).unit("%").group("Player");
+    vibratoDepth = b.add("vibrato.depth").name("Vibrato").range(0, 200).def(0).unit("%").modulatable().group("Vibrato");
+    vibratoRate = b.add("vibrato.rate").name("Vibrato Rate").range(3, 8).def(5).unit("Hz").modulatable().group("Vibrato");
+    vibratoDelay = b.add("vibrato.delay").name("Vibrato Delay").range(0, 2).def(0.3).unit("s").group("Vibrato");
   }
 
   std::unique_ptr<Voice> makeVoice() override { return std::make_unique<Player>(*this); }
@@ -112,6 +117,9 @@ void Player::render(VoiceContext& ctx, Buffer& out) {
   const double asked = 1200 * std::log2(ctx.pitchHz() / clarinet::nominalHz(note));
   const double ratio = playable ? clarinet::ratioFor(kind, note, asked, loudness, ctx.get(synth.steady) / 100) : 1;
 
+  const double wander = ctx.get(synth.wander) / 100;
+  const clarinet::Vibrato vibrato{ctx.get(synth.vibratoDepth) / 100, ctx.get(synth.vibratoRate), ctx.get(synth.vibratoDelay)};
+
   if (waiting && slurred && playable) {
     waiting = slurred = false;
     instruments[static_cast<std::size_t>(playing)].clarinet.slurTo(note, loudness, ratio);
@@ -135,6 +143,8 @@ void Player::render(VoiceContext& ctx, Buffer& out) {
       clarinet::Style style;
       style.tongue = a < 0.5 ? 2 * a : a + 0.5;   // breathed, as the research tongues, hard
       style.noise = 1;
+      style.wander = wander;
+      style.vibrato = vibrato;
       now.clarinet.start(kind, note, loudness, ratio, style, static_cast<std::uint32_t>(rng().uniform() * 2147483648.0));
       now.gain = kOutputPerPascal;
       now.fade = 0;
@@ -142,7 +152,12 @@ void Player::render(VoiceContext& ctx, Buffer& out) {
   } else if (playing >= 0) {
     instruments[static_cast<std::size_t>(playing)].clarinet.moveTo(loudness, ratio, static_cast<double>(out.frames) / sampleRate);
   }
-  if (playing >= 0) instruments[static_cast<std::size_t>(playing)].clarinet.setBreath(ctx.get(synth.breath) / 100);
+  if (playing >= 0) {
+    clarinet::Clarinet& now = instruments[static_cast<std::size_t>(playing)].clarinet;
+    now.setBreath(ctx.get(synth.breath) / 100);
+    now.setWander(wander);
+    now.setVibrato(vibrato);
+  }
   if (!held && playing >= 0) instruments[static_cast<std::size_t>(playing)].clarinet.stop(ctx.get(synth.release));
 
   for (auto& i : instruments) {

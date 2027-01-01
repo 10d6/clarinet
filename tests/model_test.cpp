@@ -466,6 +466,52 @@ static void hiss(double rate) {
   }
 }
 
+// A held note that wanders, at twice a recorded player's, or with a full vibrato: it must hold, without a gap or a click.
+static void living(double rate, int step) {
+  Clarinet c;
+  c.prepare(rate);
+  for (int k = 0; k < kInstruments; ++k) {
+    int right = 0, count = 0;
+    double gap = 0, click = 0;
+    std::string wrong, gapAt, clickAt;
+    for (int midi = kRanges[k].lowest; midi <= kRanges[k].highest; midi += step)
+      for (double loudness : {0.0, 0.25, 0.5, 1.0})
+        for (bool vibrato : {false, true}) {
+          Style style{1, 1};
+          style.wander = 2;
+          if (vibrato) style.vibrato = {1, 5.5, 0.2};
+          const auto x = play(c, rate, 2.5, k, midi, loudness, style, static_cast<std::uint32_t>(midi * 8 + count));
+          ++count;
+          const double hz = 440 * std::exp2((midi - 69) / 12.0);
+          if (ending(x, rate, hz, 0.4).right) ++right;
+          else wrong += " " + name(k, midi, loudness) + (vibrato ? "v" : "");
+          // in steps of 40 ms from 0.6 s: the level; of 5 ms: what is above 5 kHz
+          std::vector<double> level, high;
+          double y4[4] = {}, sum = 0, highs = 0;
+          const double a = 1 - std::exp(-2 * kPi * 5000 / rate);
+          const int s5 = static_cast<int>(0.005 * rate), s40 = 8 * s5;
+          for (std::size_t i = 0, n = 0; i < x.size(); ++i) {
+            double y = x[i];
+            const double all = y * y;
+            for (double& s : y4) { s += (y - s) * a; y -= s; }
+            if (i < static_cast<std::size_t>(0.6 * rate)) continue;
+            ++n;
+            sum += all;
+            highs += y * y;
+            if (n % static_cast<std::size_t>(s5) == 0) { high.push_back(10 * std::log10(highs + 1e-30)); highs = 0; }
+            if (n % static_cast<std::size_t>(s40) == 0) { level.push_back(10 * std::log10(sum + 1e-30)); sum = 0; }
+          }
+          const double g = part(level, 0.5) - part(level, 0);
+          double h = 0;   // a click is over in 5 ms; the reed's own surges of brightness last longer
+          for (std::size_t i = 4; i + 4 < high.size(); ++i) h = std::max(h, high[i] - std::max(part({high[i - 4], high[i - 3], high[i - 2]}, 1), part({high[i + 2], high[i + 3], high[i + 4]}, 1)));
+          if (g > gap) { gap = g; gapAt = name(k, midi, loudness) + (vibrato ? "v" : ""); }
+          if (h > click) { click = h; clickAt = name(k, midi, loudness) + (vibrato ? "v" : ""); }
+        }
+    std::printf("%s living: %d of %d right; level dips %.1f dB at most (%s); highs jump %.1f (%s); wrong:%s\n", kNames[k], right, count, gap, gapAt.c_str(), click, clickAt.c_str(), wrong.c_str());
+    check(right == count && gap < 6.5 && click < 8.5, std::string(kNames[k]) + ": living notes hold");
+  }
+}
+
 // Slurs: the note slurred to must be the one that sounds, and soon. And runs of quick slurs, some
 // quicker than the fingers' own 8 ms, must end on the last note.
 static void slurs(double rate, int step) {
@@ -578,6 +624,7 @@ int main(int argc, char** argv) {
   ticks(48000);
   onePitch(48000, all ? 1 : 4);
   hiss(48000);
+  living(48000, all ? 1 : 3);
   slurs(48000, all ? 1 : 11);
   swellsAndEnds(48000, all ? 1 : 3);
   if (all) {   // the other rates hosts run at
