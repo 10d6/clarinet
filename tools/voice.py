@@ -54,15 +54,16 @@ def loudness(y):
 
 
 def measure(x, f):
-    """At each place: the tones' level and the breath's, dB against the note's loudness."""
+    """At each place: the tones' level, the breath's, and the breath's close to the tones, dB against the note's loudness."""
     y = steady(x, f); n, w = 1 << 18, np.blackman(len(y)); s = np.abs(np.fft.rfft((y - y.mean()) * w, n)) ** 2 * 2 / (SR * (w ** 2).sum()) * SR / n
-    fr = np.arange(len(s)) * SR / n; near = (fr > f * .94) & (fr < f * 1.06); F = fr[near][np.argmax(s[near])]; ph = (fr / F) % 1; tones, noise = [], []
+    fr = np.arange(len(s)) * SR / n; near = (fr > f * .94) & (fr < f * 1.06); F = fr[near][np.argmax(s[near])]; ph = (fr / F) % 1; tones, noise, close = [], [], []
     for i, p in enumerate(places(f)):
         p *= F / f if i < HARMONICS else 1
         a, b = (p - F / 2, p + F / 2) if i < HARMONICS else (p * 2 ** (-1 / 12), p * 2 ** (1 / 12))
         band = (fr >= a) & (fr < b); off = band & (ph > .25) & (ph < .75); d = s[off].mean() if off.sum() > 8 else 0
         on = band & ((ph < .12) | (ph > .88)); tones.append(max(s[on].sum() - d * on.sum(), 1e-20)); noise.append(max(d * on.sum(), 1e-20))
-    return db(np.array(tones)) - loudness(y), db(np.array(noise)) - loudness(y)
+        by = band & (((ph > .05) & (ph < .25)) | ((ph > .75) & (ph < .95))); close.append(max(s[by].sum(), 1e-20))
+    return [db(np.array(v)) - loudness(y) for v in (tones, noise, close)]
 
 
 def played(who, notes):
@@ -84,16 +85,20 @@ def main():
             x = x if x.ndim == 1 else x.mean(1); g = np.gcd(SR, fs); real[d, m] = x if fs == SR else ss.resample_poly(x, SR // g, fs // g)
         off = {d: [] for d in DYNAMICS}; miss = {}
         for d, m, x in played(who, notes):
-            f, r = hz(m), m + (who == "a"); (rt, rn), (mt, mn) = measure(real[d, r], hz(r)), measure(x, f); rt, rn, mt, mn = (np.r_[v, [-200] * BANDS][:len(places(f))] for v in (rt, rn, mt, mn)); diff = rt - mt
+            f, r = hz(m), m + (who == "a"); rt, rn, rc, mt, mn, mc = (np.r_[v, [-200] * BANDS][:len(places(f))] for v in measure(real[d, r], hz(r)) + measure(x, f)); diff = rt - mt
             hidden = rt < rn + 3   # the real tone is lost in its breath or the room: only make sure the model's is too
             faint = mt < mn + 3    # the model has no such tone: raising it would only raise breath
             diff[faint] = np.minimum(diff, rn - mn)[faint]
-            diff[hidden] = np.minimum(rn - mt - 3, 0)[hidden]; miss[d, m] = diff, hidden; off[d] += list(diff[~hidden & ~faint & (places(f) < 8000)])
+            diff[hidden] = np.minimum(rn - mt - 3, 0)[hidden]; miss[d, m] = diff, hidden, rc, mc, mt < mc + 12; off[d] += list(diff[~hidden & ~faint & (places(f) < 8000)])
         print(who, "typically off by, dB:", ", ".join(f"{d} {np.median(np.abs(v)):.1f} (90 %: {np.percentile(np.abs(v), 90):.1f})" for d, v in off.items()))
         for m in notes:
             f = hz(m); n = len(places(f)); want = {}
             for i, d in enumerate(DYNAMICS):
-                old = np.array(rows[k + i][:n]) if rows else np.zeros(n); want[d] = bells(f, places(f))(old).sum(0) + miss[d, m][0]
+                old = np.array(rows[k + i][:n]) if rows else np.zeros(n); now = bells(f, places(f))(old).sum(0); diff, _, rc, mc, hissy = miss[d, m]; want[d] = now + diff
+                # In the clarion some upper harmonics are mostly hiss: raised only until the model is as noisy there as the real one.
+                # Soft recordings are mostly room: go by mf.
+                hissy &= who != "bass" and m >= LOWEST[who] + 18
+                want[d] = np.where(hissy & (want[d] > 0), np.maximum(np.minimum(want[d], now + np.minimum(rc, miss["mf", m][2]) - mc + 1), 0), want[d])
             k += 3
             soft = miss["pp", m][1]; want["pp"][soft] = np.minimum(want["pp"], want["mf"])[soft]   # unheard when soft: no more than at mf
             tables[who, m] = [solve(f, np.clip(want[d], -MOST, MOST)) for d in DYNAMICS]

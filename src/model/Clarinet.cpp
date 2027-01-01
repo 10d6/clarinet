@@ -68,7 +68,8 @@ void Clarinet::start(int instrument_, int midi_, double loudness, double ratio, 
   tube.start(instrument, column, ratio, {0, hold.opening}, seed);
   gain = hold.gain;
   gainStep = 0;
-  tube.setNoise(style.noise);
+  noiseShare = upper(instrument, midi) ? kUpperNoise : 1;
+  tube.setNoise(style.noise * noiseShare);
   hearFrom(column);
   toned = style.tone;
   hzNow = hzGoal = soundingHz(instrument, midi, ratio, loudness);

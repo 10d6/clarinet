@@ -83,7 +83,10 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
   test for later PRs. The research's one known B♭ miss is G5→C5 at ff.
 - Glide runs the fingers through the notes in between, as on the flute.
 
-### 7. A living note
+### 7. Attacks, and a living note
+- **Attacks** were to come near the end, the owner suggested. Here, because slurs (PR 6) change which notes have one and how breath carries over, and the bass and the
+  high register should start from finished ones. Ask the owner what is wrong with them first; "Whole note, with attack" on the EQ page compares them with real ones.
+- Known so far: how the highs come in against the rest hasn't been compared with recordings harmonic by harmonic. The start's ripple and the 50 ms fade-in of raised harmonics are devices.
 - Recorded clarinets are very steady: 0.1 to 0.5 cents of slow movement. Start small.
 - Clarinettists rarely use vibrato in classical playing, so its default is off. No
   recording of one has been measured, so it is a design, not a match.
@@ -97,6 +100,8 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 - B5 and C6 speak since PR 3, but are blown the same at every loudness, so only their level changes, not their tone.
   Hard-tongued they start with a spike, and sometimes find their pitch only after a third of a second. C6 drops out when bent down 2 semitones (`tests/model_test.cpp` lets it, for now). Real basses have a second
   register hole; try that.
+- Many of its notes vibrate at a second pitch too, at 30 to 45 dB under the note, from its throat notes up and mostly when loud: see "One pitch at a time" in
+  "Learned in PR 5". Find its clean line as there, and add it to `onePitch` in `tests/model_test.cpp`.
 - Its low notes take about 0.1 s to build up. No bass's attack has been measured to compare.
 
 ### 9. The high register
@@ -303,6 +308,12 @@ column (bass 16), the research's own suggestion.
 - **Raised harmonics fade in over 50 ms.** Raised from the first sample they made a burst of highs on soft notes, up to 12 dB. Now starts are cleaner than before.
 - **Effort is found without the voicing,** or the two tables chase each other and neighbouring notes end up 14 dB apart (the tests caught it).
 - **The A has a table of its own,** made to match the B♭ fingering for fingering. Copying the B♭'s doesn't work: the two models differ.
+- **One pitch at a time.** With too much breath for the lips' opening, the reed of the notes from the break up vibrates at a second pitch beside the note's: stray
+  tones and noise, 25 to 35 dB under it, though the note speaks and is in tune, so no test noticed. Key A4 did it from 65 to 85 % loudness, A♯4 at 75, G5 at 70 to 80, and A5 when bent; two
+  notes on the A. It was there since PR 4. The line is simple: 3 % over the threshold with the lips at 0.3 mm, a quarter more per mm, 18 at most (`kCleanMargin` in `Player.h`), less on the top four.
+  The player now stays under it, and with the breath noise off nothing between the harmonics is above -70 dB. `onePitch` tests it.
+- **Raising a harmonic raises its hiss.** On A4 to B4 the model's 6th and 7th are mostly breath noise, and matching them, by up to 20 dB, made a narrow hiss at 3 kHz.
+  Now the tube has half the breath noise there, and such harmonics are raised only until they are as noisy as the real ones. So a tenth of the B♭'s harmonics at mf are 3 dB off or more.
 - **Check what the listener hears.** The first two A/B pages used 64 kbit/s MP3, which took 3 to 12 dB off above 12 kHz and often all of it above 14. At 160 it is within 0.5 dB to 20 kHz.
 - **Costs** about a seventh of the B♭'s speed: 38 times real time, from 44.
 
@@ -318,3 +329,4 @@ column (bass 16), the research's own suggestion.
 | PR 5, A/B page | "I can hear the ring", and the model is now between the old one and the real one. Low notes lack "more breathy upper frequencies". Around G♯4 "an even higher quality to the whistle, but it doesn't get into the breathy range". A♯5 no worse | Next to no breath noise at 7 to 12 kHz; the throat notes' ring too low and too strong | PR 5, second round |
 | PR 5, second A/B page | "I don't think we made any progress there." Asked for a spectrum analyzer and an EQ | The page's own compression hid the top; the breath was added in the wrong place | `clarinet-eq.html`: live spectra, EQ, and an automatic match |
 | PR 5, EQ page | "The auto match fixes are pretty much indistinguishable" from the real thing. G♯4: +8.9 dB at 1233 Hz and +21 at 2469. Low notes: "probably noise across a spectrum", and a big difference at 2 to 4 kHz on D3 | Those two are G♯4's 3rd and 6th harmonics. D3's harmonics at 2 to 4 kHz were 4 to 9 dB too strong, and its breath from 0.7 to 3 kHz about 20 dB short | PR 5, third round: the match and the breath built in |
+| PR 5, third round | "Sounds great except for some noise introduced around A4-B4." The attack could use work, maybe nearer the end | A hiss at 3 kHz from the matching, and a second vibration of the reed on A4 and A♯4, older than that | Both mended in PR 5. Attacks: PR 7 |

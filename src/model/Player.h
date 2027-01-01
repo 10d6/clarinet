@@ -51,7 +51,15 @@ inline constexpr int kBlend = 4;   // semitones to each side of the break over w
 // The B flat's and A's top four notes turn harsh if blown harder than this; and with the lips wider than this,
 // the topmost has no threshold to go by (docs/PLAN.md, PR 4).
 inline constexpr int kTopNotes = 4;
-inline constexpr double kTopMargin = 0.11, kTopOpening = 0.75;   // a fraction; mm
+inline constexpr double kTopMargin = 0.09, kTopOpening = 0.75;   // a fraction; mm
+
+// From the last note before the break up, too much breath for the lips' opening makes the B flat's and A's reed
+// vibrate at a second pitch too: stray tones and noise, without the note failing (docs/PLAN.md, PR 5). The most
+// that is clean, a fraction over the threshold, at 0.3 mm and for each mm more. The top notes stand less.
+inline constexpr int kCleanFrom = 18;   // semitones above the lowest note
+inline bool upper(int instrument, int midi) { return instrument != kBass && midi >= kRanges[instrument].lowest + kCleanFrom; }
+inline constexpr double kUpperNoise = 0.5;   // of the breath noise in the tube: more, and the upper harmonics are more hiss than tone
+inline constexpr double kCleanMargin = 0.03, kCleanSlope = 0.25, kCleanTopSlope = 0.17, kCleanMost = 0.18;
 
 // The bass's top two notes stop if blown harder than this.
 inline constexpr int kBassTop = 69;
@@ -67,6 +75,10 @@ inline Hold holdAt(int instrument, int midi, double effort) {
   double margin = std::exp(mix(mix(std::log(low.margin[i]), std::log(low.margin[i + 1]), part), mix(std::log(high.margin[i]), std::log(high.margin[i + 1]), part), x));
   if (instrument != kBass && midi > kRanges[instrument].highest - kTopNotes) margin = std::min(margin, kTopMargin);
   if (instrument != kBass && midi == kRanges[instrument].highest) opening = std::min(opening, kTopOpening);
+  if (upper(instrument, midi)) {
+    const double slope = midi > kRanges[instrument].highest - kTopNotes ? kCleanTopSlope : kCleanSlope;
+    margin = std::min({margin, kCleanMargin + slope * (opening - 0.3), kCleanMost});
+  }
   if (instrument == kBass && midi >= kBassTop) {
     opening = std::max(opening, kBassTopOpening);
     margin = std::min(margin, kBassTopMargin);

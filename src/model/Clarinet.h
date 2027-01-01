@@ -26,7 +26,7 @@ class Clarinet {
   void start(int instrument, int midi, double loudness, double ratio = 1, const Style& style = {}, std::uint32_t seed = 1);
   // While it sounds: reached over `seconds`.
   void moveTo(double loudness, double ratio, double seconds);
-  void setNoise(double amount) { tube.setNoise(amount); tone.setAir(amount); }   // 1 as real players'
+  void setNoise(double amount) { tube.setNoise(amount * noiseShare); tone.setAir(amount); }   // 1 as real players'
   void stop(double seconds) { note.stop(seconds); }
   bool blowing() const { return alive && note.blowing(); }
   // False once a stopped note has rung out, and before the first.
@@ -55,7 +55,7 @@ class Clarinet {
   int size = 0, at = 0;
   float wave[Tube::kStep] = {};
   int used = Tube::kStep;
-  double gain = 1, gainStep = 0;            // now, and by how much it moves per output sample
+  double gain = 1, gainStep = 0, noiseShare = 1;            // now, and by how much it moves per output sample
   int quiet = 0;                            // output samples since anything was heard
   double x1 = 0, x2 = 0, y1 = 0, y2 = 0;   // the high-pass that removes the steady part
   double b0 = 1, a1 = 0, a2 = 0;
