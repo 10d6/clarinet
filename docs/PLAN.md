@@ -13,8 +13,8 @@ to play. PRs 3 to 9 each end in a round of listening.
 | **4. Even across the break** (done) | One smooth set of settings from low register to clarion, replacing two sets that meet at B♭4–B4. A loudness control that does something over its whole travel | No audible step in a chromatic scale at any loudness, beyond a real clarinet's. *Listening* |
 | **5. Tone** (done; was PR 8, moved up after the owner's A/B listening) | The ring at 3 to 4 kHz, hollower low notes, the bass's upper range | From 1 to 6.5 kHz, no lasting lean against two real clarinets at mf and ff; PR 2–4 checks still pass. *Listening* |
 | **6. Slurs and legato** (done) | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
-| **7. Attacks** (this one) | Breath from the moment the player blows, and no tick before slow notes. A Breath knob | Starts match recorded ones in every band, before the tone as well as in it. *Listening* |
-| **7b. A living note** | Wander, lip bend, optional vibrato (off by default), tongue styles from legato to staccato | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
+| **7. Attacks** (done) | Breath from the moment the player blows, and no tick before slow notes. A Breath knob | Starts match recorded ones in every band, before the tone as well as in it. *Listening* |
+| **7b. A living note** (this one) | Wander, and an optional vibrato (off by default) | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
 | **8. The bass** | Its own reed, settings, loudness and starts, and its top two notes | All 34 notes speak at every loudness, or the range stops where they do. *Listening* |
 | **9. The high register** | Written C♯6 to G6. Research first, then port. The least certain PR | The new notes speak and slur to their neighbours, or the PR is dropped and the range stays. *Listening* |
 | **10. Room, page, presets** | synthkit's reverb and EQ, final layout, solo and section presets. In Poly each voice is another player, slightly different | Presets pass `--check` |
@@ -84,11 +84,8 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 - Done; see "Learned in PR 7". Not done: how the harmonics come in one by one, and a tongue's own noise, which nobody has missed yet.
 
 ### 7b. A living note
-- Recorded clarinets are very steady: 0.1 to 0.5 cents of slow movement. Start small.
-- Clarinettists rarely use vibrato in classical playing, so its default is off. No
-  recording of one has been measured, so it is a design, not a match.
-- Lip bend is lip pressure and breath together; the table's speed is the fallback that is known to work.
-- Players' releases: about 44 ms for portato, 82 to 152 for staccato.
+- Done; see "Learned in PR 7b". Lip bend stays the air column's table read faster or slower, which holds ±2 semitones on every note.
+- Not done: tongue styles. Players' releases are about 44 ms for portato, 82 to 152 for staccato; Attack and Release already reach those.
 
 ### 8. The bass
 - Twice the filter length: about 1.5 times the cost of the B♭.
@@ -357,6 +354,26 @@ column (bass 16), the research's own suggestion.
   the tone's own small swells a little (correlation 0.3 to 0.4): for 7b.
 - **Soft notes start up to 60 % more slowly** (`kSoftRise`): with less breath to cover it, the tick was back.
 
+## Learned in PR 7b
+
+- **How a real held note moves** (Iowa, B♭, slow movement only, typical size): level 0.2 dB, 0.4 at pp; pitch 0.3 to 1.2 cents; each rise or fall takes 0.1 to 0.2 s. None has vibrato.
+  The model's moved 0.01 dB and 0.1 cents.
+- **The tone moves more than the level.** The odd harmonics follow the blowing, the higher the more: 0.3 dB for the 3rd, 1 for the 7th. The even ones drift by about 1 dB on their own,
+  and the clarion's upper harmonics by 2 to 5.
+- **So two things wander:** the player (`Life` in `Player.h`: blowing and pitch, which move the reed) and single harmonics (`harmonicWander` in `Tone.h`, outside the tube).
+  **Wander** (0 to 200 %) scales both; 100 is Iowa's player, and the default. The tables are measured at 0, so none had to be made again.
+- **Vibrato** is a design, not a match: 0 to 20 cents each way, with about 1 dB at the top, 5 times a second, growing in after 0.3 s. The mean pitch stays within 0.5 cents. Off by default.
+  The knob is finer at the bottom: halfway is 5 cents. At first it went to 40, evenly, and the owner found the realistic part squeezed into a corner.
+- **Only half of the vibrato is the player's.** Its swell goes through the breath and the lips, and so through the reed. Its pitch is the air column read faster or slower, as for bends.
+  The lips alone can't do it here: 10 % tighter or looser at the same breath moves low notes by 3 to 8 cents, most clarion notes by less than 1, and the level by 1 to 13 dB (`Hold::opening`).
+  A real lip also stiffens, loads and damps the reed, and the model's reed has fixed values for those. Letting the lips set them is the way to a played vibrato and bend: research first.
+- **Pitch must move in small steps.** Looked at every 4 steps of the tube, each step of a vibrato rattled key G5: jumps of 9 to 12 dB above 5 kHz. Every 2 steps cured it.
+  Key F♯5 at mf is the next most sensitive.
+- **Still a little too much:** low notes at p swing more at 3 to 5 kHz than the recordings (typically 2.2 dB, not 1.7).
+- **Checked with wander on:** 600 bends of ±2 semitones are 0.5 cents out (median), 2.7 at most, with and without vibrato. `living` in the tests holds notes at Wander 200 %, with and
+  without vibrato. Its limits (a dip of 6.5 dB for 40 ms, a click of 8.5 dB) are set just above what soft notes do at 200 %, so they catch faults, not taste.
+- **Costs** next to nothing: 28 times real time for the B♭ held, 29 without.
+
 ## Listening log
 
 | Round | The owner heard | What was measured | Change |
@@ -373,3 +390,5 @@ column (bass 16), the research's own suggestion.
 | PR 6 | "The slurs sound fine." The noise on A4 and A♯4 is "still there". Not sure what Glide is for | A narrow hump of hiss at 3 kHz, missed by summing too wide a band | Mended in PR 6, with a test. Next: attacks (PR 7) |
 | PR 6, hiss mended | "The noise is mostly gone, but I hear a click on the attack for those notes." Attacks in general: "just a little bit of breathiness that's missing" | A tick of the tube ringing, alone in silence; real breath starts 50 to 80 ms before the tone, the model's crept in with it | PR 7 |
 | PR 7, first round | A4 and A♯4 clean. Breath good at medium and loud, "too much at lower velocities". The sustain is flat | Breath kept its place against the note at every loudness, and was perfectly even | Scales with loudness and flutters (PR 7). Sustain: 7b |
+| PR 7, second round | Merged. Left from the round before: "the flatness of the sustain" | Real held notes move by 0.2 to 0.4 dB and about a cent, their upper harmonics by 1 to 5 dB; the model's hardly at all | PR 7b: Wander, and a vibrato to turn on |
+| PR 7b | "Sounding pretty live now." The vibrato is too extreme at the far end, its realistic values "squeezed into a small range on the knob". Is it driven by the model and player technique? | The knob ran evenly to ±40 cents. Only the swell goes through the reed, not the pitch | Now to ±20 cents, finer at the bottom |

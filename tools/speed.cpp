@@ -17,7 +17,9 @@ int main() {
       float x[16];
       double best = 1e9;
       for (int go = 0; go < 3; ++go) {
-        c.start(n.instrument, n.midi, 0.5, 1, {1, 1});
+        clarinet::Style style{1, 1};
+        style.wander = 1;
+        c.start(n.instrument, n.midi, 0.5, 1, style);
         const auto t = std::chrono::steady_clock::now();
         for (int i = 0; i < static_cast<int>(seconds * rate / 16); ++i) {
           if (moving) c.moveTo(0.5, 1 + 0.01 * std::sin(i * 0.01), 16 / rate);

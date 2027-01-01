@@ -76,8 +76,13 @@ void Clarinet::start(int instrument_, int midi_, double loudness, double ratio, 
   blowNoise(loudness);
   hearFrom(column);
   hzNow = hzGoal = soundingHz(instrument, midi, ratio, loudness);
+  base = loudness;
+  lived = tuned = faint = 1;
+  life.start(tube.sampleRate() / Tube::kStep / kLifeSteps, seed);
+  setVibrato(style.vibrato);
   tone().start(instrument, midi, hzNow, loudness, seed, style.voiced);
   tone().setAir(style.noise * breath);
+  setWander(style.wander);
   std::fill(past.begin(), past.end(), 0.f);
   at = 0;
   used = Tube::kStep;
@@ -101,8 +106,10 @@ void Clarinet::finger(int midi_, double loudness, double ratio) {
   slideBy = 1 / (kSlurFade * rate);
   const AirColumn& column = columnOf(instrument, midi);
   hearFrom(column);
-  note.slurTo(midi, loudness);
-  tube.slurTo(column, ratio, kSlurFade);
+  base = loudness;
+  note.slurTo(midi, withLife(loudness));
+  tube.slurTo(column, ratio * lived, kSlurFade);
+  tuned = lived;
   ratioNow = ratioGoal = ratio;
   ratioSteps = 0;
   retune = false;
@@ -111,7 +118,7 @@ void Clarinet::finger(int midi_, double loudness, double ratio) {
   gain = holdFor(instrument, midi, loudness).gain;
   heard[mine] = heard[1 - mine];
   gainStep = 0;
-  tone().start(instrument, midi, hzNow, loudness, static_cast<std::uint32_t>(midi) * 2654435761u + steps, style.voiced);
+  tone().start(instrument, midi, hzNow * lived, withLife(loudness), static_cast<std::uint32_t>(midi) * 2654435761u + steps, style.voiced);
   tone().setAir(style.noise * breath);
   tone().follow(last);
 }
@@ -128,14 +135,29 @@ void Clarinet::moveTo(double loudness, double ratio, double seconds) {
     next.ratio = ratio;
     return;
   }
-  note.moveTo(loudness, seconds);
+  base = loudness;
+  note.moveTo(withLife(loudness), seconds);
   blowNoise(loudness);
-  tone().setLoudness(loudness);
+  tone().setLoudness(withLife(loudness));
   const double hz = soundingHz(instrument, midi, ratio, loudness);
   if (ratio == ratioGoal && hz == hzGoal) return;
   ratioGoal = ratio;
   hzGoal = hz;
   ratioSteps = std::max(static_cast<int>(std::lround(seconds * tube.sampleRate() / Tube::kStep)), 1);
+}
+
+// The player isn't a machine: a little more or less breath and lip, all the time.
+void Clarinet::live() {
+  life.tick(base);
+  note.moveTo(withLife(base), kLifeSteps * Tube::kStep / tube.sampleRate());
+  tone().setLoudness(withLife(base));
+  faint = std::exp2(std::min(base + life.loudness, 0.0) * kSoftestStep);   // the tables end at pp, a player's unsteadiness doesn't
+  lived = std::exp2(life.cents / 1200);
+  if (std::abs(lived / tuned - 1) > kLifeRetunes) {
+    tuned = lived;
+    tone().setPitch(hzNow * lived);
+    retune = true;
+  }
 }
 
 void Clarinet::render(float* out, int frames) {
@@ -145,16 +167,18 @@ void Clarinet::render(float* out, int frames) {
       if (used == Tube::kStep) {
         if (ratioSteps > 0) {
           hzNow += (hzGoal - hzNow) / ratioSteps;
-          tone().setPitch(hzNow);
+          tone().setPitch(hzNow * lived);
           ratioNow += (ratioGoal - ratioNow) / ratioSteps--;
           retune = true;
         }
+        if (steps % kLifeSteps == 0 && !style.hold && life.moves()) live();
         if (++steps % 2 == 0 && retune) {   // not every step: it costs about as much as playing one
-          tube.setRatio(ratioNow);
+          tube.setRatio(ratioNow * lived);
+          tuned = lived;
           retune = false;
         }
         const Hold hold = note.next();
-        gainStep = (hold.gain - gain) * times / Tube::kStep;
+        gainStep = (hold.gain * faint - gain) * times / Tube::kStep;
         tone().setBlowing(hold.sound);
         tube.run(hold, wave);
         used = 0;

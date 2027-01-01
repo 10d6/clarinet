@@ -11,7 +11,13 @@
     ] },
     { "title": "Player", "controls": [
       { "param": "breath", "info": "How much air is heard around the note: at 100% as much as a recorded player's. It begins with the tongue, a moment before the note, and grows with loudness." },
+      { "param": "wander", "info": "How much a held note drifts in loudness, tone and pitch. 100% is a recorded player's: small, and more in the tone than in the rest. At 0% the note stands still." },
       { "param": "steady", "label": "Tuning", "info": "A clarinet is sharp when soft: about 15 cents on low notes. At 100% the player corrects all of it, at 0% none. Every note is in tune at mf either way." }
+    ] },
+    { "title": "Vibrato", "controls": [
+      { "param": "vibrato.depth", "label": "Depth", "info": "Vibrato made with the lips, which moves the pitch and a little of the tone. In cents each way (100 to a semitone). Off by default: orchestral clarinettists hardly use it, jazz and folk players do." },
+      { "param": "vibrato.rate", "label": "Rate", "info": "How many times a second." },
+      { "param": "vibrato.delay", "label": "Delay", "info": "How long after the note begins it comes in. It carries on through slurs." }
     ] },
     { "kit": "voices" },
     { "kit": "lfo1", "title": "LFO" },
