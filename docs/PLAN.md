@@ -325,7 +325,7 @@ column (bass 16), the research's own suggestion.
 - **Fingers in 8 ms, not 12** (eased, over 12 to 16, since PR 7b)**:** half the dip in level (5 to 10 dB, typically, for a few periods), and sooner there.
 - **Three clicks found on the way,** each from something starting again in mid-swing: the ripple's phase, the delay that thins the even harmonics, and both the ripple and the dip
   when slurs follow quickly. Single slurs couldn't show the last; trills and glides did. `slurs` in the tests now plays trills and quick runs, too.
-- **Slurs quicker than the fingers** wait for the one under way, 8 ms at most, and only the latest counts. Runs at 2 to 14 ms a note end right.
+- **Slurs quicker than the fingers** wait for the one under way, 8 ms (16 since PR 7b) at most, and only the latest counts. Runs at 2 to 14 ms a note end right.
 - **Glide** runs the fingers through the notes between, bending each up to 0.6 of a semitone.
 - **The hiss on key A4 and A♯4 was still there** after PR 5: a hump of noise 10 to 12 dB over the breath around it, a sixth of an octave wide at 2.8 to 3.2 kHz; C5 and A5 had it too. It was the breath noise in
   the tube, raised by the ring and the matching. PR 5's check summed the whole band, where the total was no more than the real clarinet's, and passed it. From the break up the tube
