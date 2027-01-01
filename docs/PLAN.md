@@ -317,8 +317,8 @@ column (bass 16), the research's own suggestion.
 
 ## Learned in PR 6
 
-- **Every slur lands:** all 2 × 4370 on the B♭ and A up to 19 semitones, at five loudnesses, and all 4560 on the bass, by the scan used to fit them (once or twice each). The stricter test
-  in `tests/model_test.cpp` excuses the bass's top two notes. The new note is there after about 40 ms (median; 120 for nine in ten), on the bass 55.
+- **Every slur lands:** all 4370 on the B♭ and as many on the A, up to 19 semitones at five loudnesses, and all 4560 on the bass but about 60, onto its top two notes. The full test
+  in `tests/model_test.cpp` plays them all and excuses those. The new note is there after about 35 ms (median; 70 for nine in ten), on the bass 55 (120).
 - **The research's recipe alone is too slow.** Its 90 % breath dip over the break left a gap of 50 dB, and soft notes, blown 1 % over what they need, took up to 0.4 s to grow back.
   The start's ripple at the new pitch cures that, as on the flute, and then a dip of 30 % for 30 ms is enough (50 at ff; the bass 70 to 80).
 - **The dip is needed on leaps down in the low register too,** not only over the break: loud ones onto the lowest note stuck a twelfth too high. So from 5 semitones down.
