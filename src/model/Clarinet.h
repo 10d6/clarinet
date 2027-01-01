@@ -26,7 +26,9 @@ class Clarinet {
   void start(int instrument, int midi, double loudness, double ratio = 1, const Style& style = {}, std::uint32_t seed = 1);
   // While it sounds: reached over `seconds`.
   void moveTo(double loudness, double ratio, double seconds);
-  void setNoise(double amount) { tube.setNoise(amount * noiseShare); tone.setAir(amount); }   // 1 as real players'
+  // To another note in the same breath: other fingers, no tongue. Only while `blowing`.
+  void slurTo(int midi, double loudness, double ratio = 1);
+  void setNoise(double amount) { style.noise = amount; tube.setNoise(amount * noiseShare); tone().setAir(amount); }   // 1 as real players'
   void stop(double seconds) { note.stop(seconds); }
   bool blowing() const { return alive && note.blowing(); }
   // False once a stopped note has rung out, and before the first.
@@ -38,12 +40,19 @@ class Clarinet {
  private:
   static constexpr int kReach = 20;        // output samples to each side of the filter that lowers the rate
   void hearFrom(const AirColumn& column);
+  void finger(int midi, double loudness, double ratio);
+  Tone& tone() { return tones[mine]; }
   double rate = 48000;
   int times = 2;
   Note note;
   Tube tube;
-  Tone tone;
-  bool toned = true;
+  // Two of what follows the tube. In a slur each fingering's sound goes its own way, and one fades into the other.
+  Tone tones[2];
+  int mine = 0;                             // the one for the note now
+  double slid = 1, slideBy = 0;             // 0 to 1 from the last fingering's sound to this one's, per output sample
+  double lastGain = 1;
+  struct { bool waits = false; int midi = 0; double loudness = 0, ratio = 1; } next;   // a slur asked for during a slur
+  Style style;
   int instrument = 0, midi = 60;
   double hzNow = 440, hzGoal = 440;
   bool alive = false;
@@ -51,13 +60,20 @@ class Clarinet {
   int ratioSteps = 0;
   unsigned steps = 0;
   bool retune = false;
-  std::vector<float> lower, holes, outside, past;   // the filters' last taps come first
+  std::vector<float> lower, holes, outsides[2], past;   // the filters' last taps come first
   int size = 0, at = 0;
   float wave[Tube::kStep] = {};
   int used = Tube::kStep;
   double gain = 1, gainStep = 0, noiseShare = 1;            // now, and by how much it moves per output sample
   int quiet = 0;                            // output samples since anything was heard
-  double x1 = 0, x2 = 0, y1 = 0, y2 = 0;   // the high-pass that removes the steady part
+  struct Settled {                          // the high-pass that removes the steady part
+    double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    double process(double x, double b0, double a1, double a2) {
+      const double y = b0 * (x - 2 * x1 + x2) - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      return y;
+    }
+  } heard[2];
   double b0 = 1, a1 = 0, a2 = 0;
 };
 

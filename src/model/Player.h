@@ -140,6 +140,20 @@ inline constexpr double kBassLowNudge = 0.4, kBassTopNudge = 0.5;   // the bass'
 // slap shut as soft notes began, a burst of noise that real players don't make.
 inline constexpr double kHardExtra = 0.12;
 
+// A slur: the fingers change over `kSlurFade` while the breath and lips move to the next note's over `kSlurMoves`.
+// The research takes 12 ms; 8 dips less and lands sooner.
+inline constexpr double kSlurFade = 0.008, kSlurMoves = 0.02;   // s
+// Going down over the break the clarion would hold on, so the breath eases for a moment, as players' does. The research
+// needs 90 % for 60 ms, which nearly silences soft notes; with the ripple below this is enough. More at full loudness.
+inline constexpr double kBreakDip[kInstruments] = {0.3, 0.3, 0.7}, kBreakDipLoud[kInstruments] = {0.5, 0.5, 0.8}, kBreakDipTime = 0.03;   // a fraction; s
+inline constexpr int kDipLeap = 5;   // semitones down, in either register: the same thing happens on leaps
+// The breath swings at the new pitch for a while, as at a start. Without it soft notes, blown barely over what they
+// need, take up to 0.4 s to grow. It comes in over `kSlurNudgeRise`: any faster is heard as a click.
+inline constexpr double kSlurNudge[kInstruments] = {0.2, 0.2, 0.2}, kSlurNudgePeriods = 40, kSlurNudgeRise = 0.01;   // s
+inline constexpr double kSlurStepNudge = 0.07;   // a step needs less, and in trills, runs and glides it never stops and would make them bright
+// The B flat's and A's top four notes squeak with that much when soft, and don't speak with less when loud.
+inline constexpr double kSlurTopNudge = 0.05;   // up to half loudness; from there it grows to kSlurNudge
+
 inline double risen(double x) { return 0.5 - 0.5 * std::cos(kPi * std::clamp(x, 0.0, 1.0)); }
 
 // One note in time. `next` gives the breath and lips at each step of the control rate.
@@ -151,9 +165,11 @@ class Note {
     instrument = instrument_;
     midi = midi_;
     now = goal = style.hold ? *style.hold : holdFor(instrument, midi, loudness);
-    left = 0;
+    left = slurLeft = 0;
     time = 0;
     stopping = -1;
+    dip = 1;
+    swing = swingTime = swingNow = 0;
     const double t = std::clamp(style.tongue, 0.0, 1.0), hard = std::clamp(style.tongue - 1, 0.0, 0.5) * 2;
     rise = kBreathedRise * std::pow(kTonguedRise / kBreathedRise, t);
     extra = hard * kHardExtra * (1 - std::clamp(loudness, 0.0, 1.0));
@@ -165,7 +181,27 @@ class Note {
 
   void moveTo(double loudness, double seconds) {
     goal = holdFor(instrument, midi, loudness);
-    left = std::max(static_cast<int>(std::lround(seconds * rate)), 1);
+    left = std::max({static_cast<int>(std::lround(seconds * rate)), slurLeft, 1});   // a slur's own move isn't hurried
+  }
+
+  void slurTo(int midi_, double loudness) {
+    const bool down = (columnOf(instrument, midi).clarion && !columnOf(instrument, midi_).clarion) || midi - midi_ >= kDipLeap;
+    const int leap = std::abs(midi - midi_);
+    const double loud = std::clamp(2 * loudness - 1, 0.0, 1.0);
+    midi = midi_;
+    slurLeft = static_cast<int>(std::lround(kSlurMoves * rate));
+    moveTo(loudness, 0);
+    now.gain = goal.gain;   // each fingering keeps its own, and Clarinet fades between them
+    if (down && dip >= 1) dip = 0;   // one still going goes on: starting again, here and below, would be a jump
+    swings = kSlurNudge[instrument];
+    if (instrument == kBass && midi >= kBassTop - 1) swings = kBassTopNudge;
+    if (instrument != kBass && midi > kRanges[instrument].highest - kTopNotes)
+      swings = kSlurTopNudge + (leap < kDipLeap ? 0 : (swings - kSlurTopNudge) * loud);
+    if (dip <= 0) eases = kBreakDip[instrument] + (kBreakDipLoud[instrument] - kBreakDip[instrument]) * loud;
+    if (leap <= 2) swings = std::min(swings, kSlurStepNudge);
+    swung = swingNow;
+    swing = 0;
+    swingTime = kSlurNudgePeriods / nominalHz(midi);
   }
 
   void stop(double seconds) {
@@ -177,6 +213,7 @@ class Note {
 
   Hold next() {
     time += 1 / rate;
+    if (slurLeft > 0) --slurLeft;
     if (left > 0) {
       now.breath += (goal.breath - now.breath) / left;
       now.opening += (goal.opening - now.opening) / left;
@@ -190,6 +227,16 @@ class Note {
       h.breath *= std::max(1 - stopping / fall, 0.0);   // straight down: a gentler start is heard as a late key-up
     }
     h.nudge = nudge * std::max(1 - time / nudgeTime, 0.0);
+    if (dip < 1) {
+      dip += 1 / (rate * kBreakDipTime);
+      h.breath *= 1 - eases * std::sin(kPi * std::min(dip, 1.0));
+    }
+    if (swing < swingTime) {
+      swing += 1 / rate;
+      const double in = risen(swing / kSlurNudgeRise);
+      swingNow = (swung + (swings - swung) * in) * std::max(1 - swing / swingTime, 0.0);
+      h.nudge = std::max(h.nudge, swingNow);
+    }
     return h;
   }
 
@@ -197,10 +244,12 @@ class Note {
   double rate = 3000;
   int instrument = 0, midi = 60;
   Hold now, goal;
-  int left = 0;
+  int left = 0, slurLeft = 0;
   double nudge = 0;
   double time = 0, rise = 0.004, extra = 0, nudgeTime = 0.02;
   double stopping = -1, fall = 0;
+  double dip = 1, swing = 0, swingTime = 0, swings = 0, eases = 0;   // of a slur: how far through the dip, 0 to 1; s; s; how much of each
+  double swung = 0, swingNow = 0;   // how much it swung as the slur began, and now
 };
 
 }  // namespace clarinet
