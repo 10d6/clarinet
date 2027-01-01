@@ -42,8 +42,8 @@ inline double threshold(int instrument, int midi, double opening) {
 // Here loud is wide lips and little more breath, for every note (docs/PLAN.md, PR 4).
 struct Effort { double opening[3], margin[3]; };
 inline constexpr Effort kEffort[kInstruments][2] = {
-  {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.10, 0.18}}},
-  {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.10, 0.18}}},
+  {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.14, 0.18}}},
+  {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.14, 0.18}}},
   {{{0.40, 0.44, 1.20}, {0.01, 0.27, 0.36}}, {{0.80, 0.88, 1.40}, {0.01, 0.12, 0.20}}},
 };
 inline constexpr int kBlend = 4;   // semitones to each side of the break over which one set becomes the other
@@ -51,7 +51,15 @@ inline constexpr int kBlend = 4;   // semitones to each side of the break over w
 // The B flat's and A's top four notes turn harsh if blown harder than this; and with the lips wider than this,
 // the topmost has no threshold to go by (docs/PLAN.md, PR 4).
 inline constexpr int kTopNotes = 4;
-inline constexpr double kTopMargin = 0.11, kTopOpening = 0.75;   // a fraction; mm
+inline constexpr double kTopMargin = 0.09, kTopOpening = 0.75;   // a fraction; mm
+
+// From the last note before the break up, too much breath for the lips' opening makes the B flat's and A's reed
+// vibrate at a second pitch too: stray tones and noise, without the note failing (docs/PLAN.md, PR 5). The most
+// that is clean, a fraction over the threshold, at 0.3 mm and for each mm more. The top notes stand less.
+inline constexpr int kCleanFrom = 18;   // semitones above the lowest note
+inline bool upper(int instrument, int midi) { return instrument != kBass && midi >= kRanges[instrument].lowest + kCleanFrom; }
+inline constexpr double kUpperNoise = 0.5;   // of the breath noise in the tube: more, and the upper harmonics are more hiss than tone
+inline constexpr double kCleanMargin = 0.03, kCleanSlope = 0.25, kCleanTopSlope = 0.17, kCleanMost = 0.18;
 
 // The bass's top two notes stop if blown harder than this.
 inline constexpr int kBassTop = 69;
@@ -67,6 +75,10 @@ inline Hold holdAt(int instrument, int midi, double effort) {
   double margin = std::exp(mix(mix(std::log(low.margin[i]), std::log(low.margin[i + 1]), part), mix(std::log(high.margin[i]), std::log(high.margin[i + 1]), part), x));
   if (instrument != kBass && midi > kRanges[instrument].highest - kTopNotes) margin = std::min(margin, kTopMargin);
   if (instrument != kBass && midi == kRanges[instrument].highest) opening = std::min(opening, kTopOpening);
+  if (upper(instrument, midi)) {
+    const double slope = midi > kRanges[instrument].highest - kTopNotes ? kCleanTopSlope : kCleanSlope;
+    margin = std::min({margin, kCleanMargin + slope * (opening - 0.3), kCleanMost});
+  }
   if (instrument == kBass && midi >= kBassTop) {
     opening = std::max(opening, kBassTopOpening);
     margin = std::min(margin, kBassTopMargin);
@@ -101,11 +113,21 @@ inline double ratioFor(int instrument, int midi, double asked, double loudness, 
   return std::exp2((asked + lets - off) / (1 + p.pull) / 1200);
 }
 
+// The pitch that sounds, in Hz, with the tube at this ratio.
+inline double soundingHz(int instrument, int midi, double ratio, double loudness) {
+  const Pitch& p = kPitch[instrument][midi - kRanges[instrument].lowest];
+  const double y = std::clamp(loudness, 0.0, 1.0) * 4;
+  const int i = std::min(static_cast<int>(y), 3);
+  return nominalHz(midi) * std::exp2(std::log2(ratio) * (1 + p.pull) + (p.off[i] + (p.off[i + 1] - p.off[i]) * (y - i)) / 1200);
+}
+
 // How a note is begun and held. The defaults are a machine's: nothing random.
 struct Style {
   double tongue = 1;   // 0 breathed, over 30 ms; 1 an ordinary tongue; up to 1.5, with an accent
-  double noise = 0;    // breath noise: 1 as in the research
+  double noise = 0;    // breath noise: 1 as much as real players'
+  bool tone = true;             // false: the bare model, without Tone.h, for tests
   const Hold* hold = nullptr;   // instead of the tables', for tests and fitting
+  bool voiced = true;           // false: without Voicing.h, for fitting
 };
 inline constexpr double kBreathedRise = 0.03, kTonguedRise = 0.008;   // s
 // As a note starts the breath swings a little at the note's own pitch, so that it is

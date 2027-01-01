@@ -6,7 +6,7 @@ of a real instrument. It is a synth built on
 VST3 / AU plugin.
 
 **Status:** playable, every note tongued. The B♭ and A cover their low register and clarion (up to written C6); the bass is
-early. Slurs come with PR 5 of [the plan](docs/PLAN.md).
+early. Slurs come with PR 6 of [the plan](docs/PLAN.md).
 
 ## Playing it
 
