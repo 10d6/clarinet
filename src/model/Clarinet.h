@@ -28,7 +28,8 @@ class Clarinet {
   void moveTo(double loudness, double ratio, double seconds);
   // To another note in the same breath: other fingers, no tongue. Only while `blowing`.
   void slurTo(int midi, double loudness, double ratio = 1);
-  void setNoise(double amount) { style.noise = amount; tube.setNoise(amount * noiseShare); tone().setAir(amount); }   // 1 as real players'
+  void setBreath(double amount) { breath = amount; tone().setAir(style.noise * breath); }   // of the breath that is heard: 1 as real players'
+  void setNoise(double amount) { style.noise = amount; tube.setNoise(amount * noiseShare); tone().setAir(amount * breath); }   // 1 as real players'
   void stop(double seconds) { note.stop(seconds); }
   bool blowing() const { return alive && note.blowing(); }
   // False once a stopped note has rung out, and before the first.
@@ -40,6 +41,7 @@ class Clarinet {
  private:
   static constexpr int kReach = 20;        // output samples to each side of the filter that lowers the rate
   void hearFrom(const AirColumn& column);
+  void blowNoise(double loudness);
   void finger(int midi, double loudness, double ratio);
   Tone& tone() { return tones[mine]; }
   double rate = 48000;
@@ -50,7 +52,7 @@ class Clarinet {
   Tone tones[2];
   int mine = 0;                             // the one for the note now
   double slid = 1, slideBy = 0;             // 0 to 1 from the last fingering's sound to this one's, per output sample
-  double lastGain = 1;
+  double lastGain = 1, breath = 1;
   struct { bool waits = false; int midi = 0; double loudness = 0, ratio = 1; } next;   // a slur asked for during a slur
   Style style;
   int instrument = 0, midi = 60;

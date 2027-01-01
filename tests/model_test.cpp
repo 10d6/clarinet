@@ -364,6 +364,38 @@ static void swellsAndEnds(double rate, int step) {
   }
 }
 
+// Nothing ticks as a note begins. The breath arriving rings the tube at 2 to 6 kHz; on notes that build slowly the owner heard that
+// as a click, 30 dB under the note with nothing around it. The breath's own sound must be there to cover it, from the start.
+static void ticks(double rate) {
+  Clarinet c;
+  c.prepare(rate);
+  for (int k : {kBFlat, kA}) {
+    double most = -99, least = 99;
+    std::string worst, barest;
+    for (int midi = kRanges[k].lowest; midi <= kRanges[k].highest; ++midi)
+      for (double loudness : {0.25, 0.5, 0.75}) {
+        auto x = play(c, rate, 1, k, midi, loudness, {1, 1}, 3);
+        double low[4] = {}, high[4] = {}, held = 0;
+        const double a = 1 - std::exp(-2 * kPi * 2000 / rate), b = 1 - std::exp(-2 * kPi * 6000 / rate);
+        const std::size_t step = static_cast<std::size_t>(0.005 * rate);
+        for (std::size_t i = x.size() / 2; i < x.size(); ++i) held += static_cast<double>(x[i]) * x[i] / static_cast<double>(x.size() - x.size() / 2);
+        std::vector<double> level(8);   // of 5 ms each
+        for (std::size_t i = 0; i < step * level.size(); ++i) {
+          double y = x[i];
+          for (double& s : low) { s += (y - s) * a; y -= s; }
+          for (double& s : high) { s += (y - s) * b; y = s; }
+          level[i / step] += y * y / static_cast<double>(step);
+        }
+        for (double& v : level) v = 10 * std::log10(v / held + 1e-30);
+        const double tick = std::max({level[0], level[1], level[2]}) - part({level[3], level[4], level[5]}, 0.5);
+        if (tick > most) { most = tick; worst = name(k, midi, loudness); }
+        if (level[3] < least) { least = level[3]; barest = name(k, midi, loudness); }
+      }
+    std::printf("%s ticks: %.1f dB over the breath that follows at most (%s); breath after 15 ms at least %.0f dB (%s)\n", kNames[k], most, worst.c_str(), least, barest.c_str());
+    check(most < 8 && least > -70, std::string(kNames[k]) + ": no tick before the note");
+  }
+}
+
 // One pitch at a time. With too much breath for the lips, the reed can vibrate at a second pitch beside the note's: the
 // note still speaks and is in tune, but with stray tones and noise. Without breath noise nothing should lie between the
 // harmonics. Not the bass: many of its notes do this (docs/PLAN.md, PR 8).
@@ -543,6 +575,7 @@ int main(int argc, char** argv) {
   tuning(48000, all ? 1 : 4);
   evenness(48000);
   attacks(48000);
+  ticks(48000);
   onePitch(48000, all ? 1 : 4);
   hiss(48000);
   slurs(48000, all ? 1 : 11);
