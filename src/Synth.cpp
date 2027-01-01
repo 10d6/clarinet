@@ -56,7 +56,7 @@ struct ClarinetSynth : Synth {
     breath = b.add("breath").name("Breath").range(0, 200).def(100).unit("%").modulatable().group("Player");
     wander = b.add("wander").name("Wander").range(0, 200).def(100).unit("%").modulatable().group("Player");
     steady = b.add("steady").name("Pitch Correction").range(0, 100).def(50).unit("%").group("Player");
-    vibratoDepth = b.add("vibrato.depth").name("Vibrato").range(0, 200).def(0).unit("%").modulatable().group("Vibrato");
+    vibratoDepth = b.add("vibrato.depth").name("Vibrato").range(0, 20).exp(2).def(0).unit("ct").modulatable().group("Vibrato");
     vibratoRate = b.add("vibrato.rate").name("Vibrato Rate").range(3, 8).def(5).unit("Hz").modulatable().group("Vibrato");
     vibratoDelay = b.add("vibrato.delay").name("Vibrato Delay").range(0, 2).def(0.3).unit("s").group("Vibrato");
   }
@@ -118,7 +118,7 @@ void Player::render(VoiceContext& ctx, Buffer& out) {
   const double ratio = playable ? clarinet::ratioFor(kind, note, asked, loudness, ctx.get(synth.steady) / 100) : 1;
 
   const double wander = ctx.get(synth.wander) / 100;
-  const clarinet::Vibrato vibrato{ctx.get(synth.vibratoDepth) / 100, ctx.get(synth.vibratoRate), ctx.get(synth.vibratoDelay)};
+  const clarinet::Vibrato vibrato{ctx.get(synth.vibratoDepth) / clarinet::kVibratoCents, ctx.get(synth.vibratoRate), ctx.get(synth.vibratoDelay)};
 
   if (waiting && slurred && playable) {
     waiting = slurred = false;

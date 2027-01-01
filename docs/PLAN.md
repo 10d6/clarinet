@@ -362,7 +362,11 @@ column (bass 16), the research's own suggestion.
   and the clarion's upper harmonics by 2 to 5.
 - **So two things wander:** the player (`Life` in `Player.h`: blowing and pitch, which move the reed) and single harmonics (`harmonicWander` in `Tone.h`, outside the tube).
   **Wander** (0 to 200 %) scales both; 100 is Iowa's player, and the default. The tables are measured at 0, so none had to be made again.
-- **Vibrato** is a design, not a match: at 100 %, about ±18 cents and ±1 dB, 5 times a second, growing in after 0.3 s. The mean pitch stays within 0.5 cents. Off by default.
+- **Vibrato** is a design, not a match: 0 to 20 cents each way, with about 1 dB at the top, 5 times a second, growing in after 0.3 s. The mean pitch stays within 0.5 cents. Off by default.
+  The knob is finer at the bottom: halfway is 5 cents. At first it went to 40, evenly, and the owner found the realistic part squeezed into a corner.
+- **Only half of the vibrato is the player's.** Its swell goes through the breath and the lips, and so through the reed. Its pitch is the air column read faster or slower, as for bends.
+  The lips alone can't do it here: 10 % tighter or looser at the same breath moves low notes by 3 to 8 cents, most clarion notes by less than 1, and the level by 1 to 13 dB (`Hold::opening`).
+  A real lip also stiffens, loads and damps the reed, and the model's reed has fixed values for those. Letting the lips set them is the way to a played vibrato and bend: research first.
 - **Pitch must move in small steps.** Looked at every 4 steps of the tube, each step of a vibrato rattled key G5: jumps of 9 to 12 dB above 5 kHz. Every 2 steps cured it.
   Key F♯5 at mf is the next most sensitive.
 - **Still a little too much:** low notes at p swing more at 3 to 5 kHz than the recordings (typically 2.2 dB, not 1.7).
@@ -387,3 +391,4 @@ column (bass 16), the research's own suggestion.
 | PR 6, hiss mended | "The noise is mostly gone, but I hear a click on the attack for those notes." Attacks in general: "just a little bit of breathiness that's missing" | A tick of the tube ringing, alone in silence; real breath starts 50 to 80 ms before the tone, the model's crept in with it | PR 7 |
 | PR 7, first round | A4 and A♯4 clean. Breath good at medium and loud, "too much at lower velocities". The sustain is flat | Breath kept its place against the note at every loudness, and was perfectly even | Scales with loudness and flutters (PR 7). Sustain: 7b |
 | PR 7, second round | Merged. Left from the round before: "the flatness of the sustain" | Real held notes move by 0.2 to 0.4 dB and about a cent, their upper harmonics by 1 to 5 dB; the model's hardly at all | PR 7b: Wander, and a vibrato to turn on |
+| PR 7b | "Sounding pretty live now." The vibrato is too extreme at the far end, its realistic values "squeezed into a small range on the knob". Is it driven by the model and player technique? | The knob ran evenly to ±40 cents. Only the swell goes through the reed, not the pitch | Now to ±20 cents, finer at the bottom |

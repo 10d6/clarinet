@@ -15,7 +15,7 @@
       { "param": "steady", "label": "Tuning", "info": "A clarinet is sharp when soft: about 15 cents on low notes. At 100% the player corrects all of it, at 0% none. Every note is in tune at mf either way." }
     ] },
     { "title": "Vibrato", "controls": [
-      { "param": "vibrato.depth", "label": "Depth", "info": "Vibrato made with the lips, which moves the pitch and a little of the tone. 100% is 20 cents each way. Off by default: orchestral clarinettists hardly use it, jazz and folk players do." },
+      { "param": "vibrato.depth", "label": "Depth", "info": "Vibrato made with the lips, which moves the pitch and a little of the tone. In cents each way (100 to a semitone). Off by default: orchestral clarinettists hardly use it, jazz and folk players do." },
       { "param": "vibrato.rate", "label": "Rate", "info": "How many times a second." },
       { "param": "vibrato.delay", "label": "Delay", "info": "How long after the note begins it comes in. It carries on through slurs." }
     ] },
