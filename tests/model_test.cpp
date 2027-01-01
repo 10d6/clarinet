@@ -291,6 +291,7 @@ static void evenness(double rate) {
 }
 
 // Notes begin without a pop or a burst of noise, as real players' do: the start against the held note.
+// The highs' limit was 6 dB until the held notes of the clarion lost 5 dB of hiss; the starts themselves stayed as they were.
 static void attacks(double rate) {
   Clarinet c;
   c.prepare(rate);
@@ -320,7 +321,7 @@ static void attacks(double rate) {
         if (b > burst) { burst = b; worstBurst = name(k, midi, loudness); }
       }
     std::printf("%s attacks: %.1f dB over the held note at most (%s), its highs %.1f (%s)\n", kNames[k], pop, worstPop.c_str(), burst, worstBurst.c_str());
-    check(pop < (k == kBass ? 5 : 3) && burst < (k == kBass ? 16 : 6), std::string(kNames[k]) + ": notes start cleanly");
+    check(pop < (k == kBass ? 5 : 3) && burst < (k == kBass ? 16 : 8), std::string(kNames[k]) + ": notes start cleanly");
   }
 }
 
@@ -391,6 +392,45 @@ static void onePitch(double rate, int step) {
         }
     std::printf("%s one pitch: %.0f dB between the harmonics at most (%s)\n", kNames[k], most, worst.c_str());
     check(most < -50, std::string(kNames[k]) + ": one pitch at a time");
+  }
+}
+
+// Breath is broad. Noise in a narrow band is heard as a hiss or whistle of its own, however faint: the owner heard one of 10 dB on
+// key A4 and A#4. So between the harmonics no sixth of an octave may stand far above those around it. From the break up: on the lowest notes the real one's does, by 8 to 11 dB, among many more harmonics.
+static void hiss(double rate) {
+  Clarinet c;
+  c.prepare(rate);
+  for (int k : {kBFlat, kA}) {
+    double most = -99;
+    std::string worst;
+    for (int midi = kRanges[k].lowest + kCleanFrom; midi <= kRanges[k].highest; ++midi)
+      for (double loudness : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+        const auto x = play(c, rate, 2, k, midi, loudness, {1, 1}, 3);
+        const int n = static_cast<int>(1.3 * rate);
+        const float* from = x.data() + x.size() - n;
+        const double hz = hear(from, n, 440 * std::exp2((midi - 69) / 12.0), rate).hz, df = rate / kPoints;
+        const auto s = spectrum(from, n);
+        std::vector<double> band;   // from 1 kHz to 9
+        for (int i = 0; i < 20; ++i) {
+          const double at = 1000 * std::exp2(i / 6.0);
+          double sum = 0;
+          int count = 0;
+          for (std::size_t b = static_cast<std::size_t>(at * 0.944 / df); b < static_cast<std::size_t>(at * 1.059 / df); ++b) {
+            const double of = b * df / hz;
+            if (std::abs(of - std::round(of)) * hz < 15) continue;
+            sum += s[b] * s[b];
+            ++count;
+          }
+          band.push_back(10 * std::log10(sum / std::max(count, 1) + 1e-30));
+        }
+        for (int i = 5; i < 15; ++i) {
+          const auto at = [&](int j) { return band[static_cast<std::size_t>(j)]; };
+          const double over = at(i) - part({at(i - 5), at(i - 4), at(i - 3), at(i + 3), at(i + 4), at(i + 5)}, 0.5);
+          if (over > most) { most = over; worst = name(k, midi, loudness) + " at " + std::to_string(static_cast<int>(1000 * std::exp2(i / 6.0))) + " Hz"; }
+        }
+      }
+    std::printf("%s hiss: %.1f dB over the breath around it at most (%s)\n", kNames[k], most, worst.c_str());
+    check(most < 7, std::string(kNames[k]) + ": no narrow hiss");
   }
 }
 
@@ -504,6 +544,7 @@ int main(int argc, char** argv) {
   evenness(48000);
   attacks(48000);
   onePitch(48000, all ? 1 : 4);
+  hiss(48000);
   slurs(48000, all ? 1 : 11);
   swellsAndEnds(48000, all ? 1 : 3);
   if (all) {   // the other rates hosts run at

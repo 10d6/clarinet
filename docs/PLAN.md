@@ -329,6 +329,10 @@ column (bass 16), the research's own suggestion.
   when slurs follow quickly. Single slurs couldn't show the last; trills and glides did. `slurs` in the tests now plays trills and quick runs, too.
 - **Slurs quicker than the fingers** wait for the one under way, 8 ms at most, and only the latest counts. Runs at 2 to 14 ms a note end right.
 - **Glide** runs the fingers through the notes between, bending each up to 0.6 of a semitone.
+- **The hiss on key A4 and A♯4 was still there** after PR 5: a hump of noise 10 to 12 dB over the breath around it, a sixth of an octave wide at 2.8 to 3.2 kHz; C5 and A5 had it too. It was the breath noise in
+  the tube, raised by the ring and the matching. PR 5's check summed the whole band, where the total was no more than the real clarinet's, and passed it. From the break up the tube
+  now has a fiftieth of the players' noise (`kUpperNoise`) and Tone.h's even breath does the rest: the hump is under 2 dB on those notes at any velocity, 4 at most anywhere. `hiss` tests it.
+  The lowest notes have such a hump too, but so has the real clarinet there, as strong.
 - **Not compared with real slurs:** neither recording has any. By ear only.
 - **Costs** nothing while a note is held. A glide plays at 26 times real time on the B♭.
 
@@ -345,3 +349,4 @@ column (bass 16), the research's own suggestion.
 | PR 5, second A/B page | "I don't think we made any progress there." Asked for a spectrum analyzer and an EQ | The page's own compression hid the top; the breath was added in the wrong place | `clarinet-eq.html`: live spectra, EQ, and an automatic match |
 | PR 5, EQ page | "The auto match fixes are pretty much indistinguishable" from the real thing. G♯4: +8.9 dB at 1233 Hz and +21 at 2469. Low notes: "probably noise across a spectrum", and a big difference at 2 to 4 kHz on D3 | Those two are G♯4's 3rd and 6th harmonics. D3's harmonics at 2 to 4 kHz were 4 to 9 dB too strong, and its breath from 0.7 to 3 kHz about 20 dB short | PR 5, third round: the match and the breath built in |
 | PR 5, third round | "Sounds great except for some noise introduced around A4-B4." The attack could use work, maybe nearer the end | A hiss at 3 kHz from the matching, and a second vibration of the reed on A4 and A♯4, older than that | Both mended in PR 5. Attacks: PR 7 |
+| PR 6 | "The slurs sound fine." The noise on A4 and A♯4 is "still there". Not sure what Glide is for | A narrow hump of hiss at 3 kHz, missed by summing too wide a band | Mended in PR 6, with a test. Next: attacks (PR 7) |

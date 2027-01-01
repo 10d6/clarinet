@@ -58,7 +58,7 @@ inline constexpr double kTopMargin = 0.09, kTopOpening = 0.75;   // a fraction; 
 // that is clean, a fraction over the threshold, at 0.3 mm and for each mm more. The top notes stand less.
 inline constexpr int kCleanFrom = 18;   // semitones above the lowest note
 inline bool upper(int instrument, int midi) { return instrument != kBass && midi >= kRanges[instrument].lowest + kCleanFrom; }
-inline constexpr double kUpperNoise = 0.5;   // of the breath noise in the tube: more, and the upper harmonics are more hiss than tone
+inline constexpr double kUpperNoise = 0.02;   // of the breath noise in the tube: the ring and Voicing.h would raise it to a narrow hiss at 3 kHz. Tone.h's breath is enough
 inline constexpr double kCleanMargin = 0.03, kCleanSlope = 0.25, kCleanTopSlope = 0.17, kCleanMost = 0.18;
 
 // The bass's top two notes stop if blown harder than this.
