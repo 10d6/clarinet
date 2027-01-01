@@ -78,7 +78,7 @@ void Clarinet::start(int instrument_, int midi_, double loudness, double ratio, 
   hearFrom(column);
   hzNow = hzGoal = soundingHz(instrument, midi, ratio, loudness);
   tone().start(instrument, midi, hzNow, loudness, seed, style.voiced);
-  tone().setAir(style.noise);
+  tone().setAir(style.noise * breath);
   std::fill(past.begin(), past.end(), 0.f);
   at = 0;
   used = Tube::kStep;
@@ -114,7 +114,7 @@ void Clarinet::finger(int midi_, double loudness, double ratio) {
   heard[mine] = heard[1 - mine];
   gainStep = 0;
   tone().start(instrument, midi, hzNow, loudness, static_cast<std::uint32_t>(midi) * 2654435761u + steps, style.voiced);
-  tone().setAir(style.noise);
+  tone().setAir(style.noise * breath);
   tone().follow(last);
 }
 
@@ -151,6 +151,7 @@ void Clarinet::render(float* out, int frames) {
         }
         const Hold hold = note.next();
         gainStep = (hold.gain - gain) * times / Tube::kStep;
+        tone().setBlowing(hold.sound);
         tube.run(hold, wave);
         used = 0;
       }

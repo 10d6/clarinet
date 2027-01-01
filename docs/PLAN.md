@@ -12,8 +12,9 @@ to play. PRs 3 to 9 each end in a round of listening.
 | **3. First playable clarinet: B♭ and A** (done; the bass came along) | Separate tongued notes with releases. Loudness from breath (CC 2), expression (CC 11), mod wheel or a knob; velocity sets the tonguing. Every note in tune, with scales, A4 and bend. The top notes' starts fixed | It plays in the preview; every note speaks and every note stops. *Listening* |
 | **4. Even across the break** (done) | One smooth set of settings from low register to clarion, replacing two sets that meet at B♭4–B4. A loudness control that does something over its whole travel | No audible step in a chromatic scale at any loudness, beyond a real clarinet's. *Listening* |
 | **5. Tone** (done; was PR 8, moved up after the owner's A/B listening) | The ring at 3 to 4 kHz, hollower low notes, the bass's upper range | From 1 to 6.5 kHz, no lasting lean against two real clarinets at mf and ff; PR 2–4 checks still pass. *Listening* |
-| **6. Slurs and legato** (this one) | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
-| **7. Attacks, and a living note** | Attacks judged against real ones. Wander, lip bend, optional vibrato (off by default), tongue styles from legato to staccato | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
+| **6. Slurs and legato** (done) | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
+| **7. Attacks** (this one) | Breath from the moment the player blows, and no tick before slow notes. A Breath knob | Starts match recorded ones in every band, before the tone as well as in it. *Listening* |
+| **7b. A living note** | Wander, lip bend, optional vibrato (off by default), tongue styles from legato to staccato | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
 | **8. The bass** | Its own reed, settings, loudness and starts, and its top two notes | All 34 notes speak at every loudness, or the range stops where they do. *Listening* |
 | **9. The high register** | Written C♯6 to G6. Research first, then port. The least certain PR | The new notes speak and slur to their neighbours, or the PR is dropped and the range stays. *Listening* |
 | **10. Room, page, presets** | synthkit's reverb and EQ, final layout, solo and section presets. In Poly each voice is another player, slightly different | Presets pass `--check` |
@@ -79,10 +80,10 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 - Done: two air columns for 8 ms while the reed plays on, and each fingering's own sound, loudness and matching with it. See "Learned in PR 6".
 - Legato was already the default mode, with every note tongued; now it slurs. Mono tongues every note.
 
-### 7. Attacks, and a living note
-- **Attacks** were to come near the end, the owner suggested. Here, because slurs (PR 6) change which notes have one and how breath carries over, and the bass and the
-  high register should start from finished ones. Ask the owner what is wrong with them first; "Whole note, with attack" on the EQ page compares them with real ones.
-- Known so far: how the highs come in against the rest hasn't been compared with recordings harmonic by harmonic. The start's ripple and the 50 ms fade-in of raised harmonics are devices.
+### 7. Attacks
+- Done; see "Learned in PR 7". Not done: how the harmonics come in one by one, and a tongue's own noise, which nobody has missed yet.
+
+### 7b. A living note
 - Recorded clarinets are very steady: 0.1 to 0.5 cents of slow movement. Start small.
 - Clarinettists rarely use vibrato in classical playing, so its default is off. No
   recording of one has been measured, so it is a design, not a match.
@@ -336,6 +337,19 @@ column (bass 16), the research's own suggestion.
 - **Not compared with real slurs:** neither recording has any. By ear only.
 - **Costs** nothing while a note is held. A glide plays at 26 times real time on the B♭.
 
+## Learned in PR 7
+
+- **A real note's breath comes before its tone.** On Iowa's B♭ it is there at nearly full strength 50 to 80 ms before the tone is within 20 dB of its own, at 2 to 18 kHz, on every note.
+  The model's followed the sound's level, so a note began in silence and the air crept in with it. Now it follows the blowing (`Hold::sound`, from `Loudness.h`, which `tools/even.cpp` measures).
+- **With more below 5 kHz at the start:** 4 to 6 dB more than in the held note, and about 10 on key A4 to B4 (`kPuff` in `Tone.h`), gone in 0.1 s.
+- **The click on A4 and A♯4** was the breath arriving in 8 ms, which rings the tube at 2 to 6 kHz, 27 to 36 dB under the note. Every note has it. Those two build slowest and had nothing around it.
+  A rise of 16 ms makes it 10 dB weaker, and the breath covers the rest: 24 dB over what followed it, now 6.
+- **A longer ripple pays for the gentler rise:** 35 periods, not 20. A4 is at half strength after about 43 ms at p, 54 before, and A5 after 26, not 35.
+- **A tick at 190 ms on every note,** 8 dB over the breath, since PR 5: the last 2 % of the raised harmonics' fade-in came at once. Found in a picture of the starts, not by a test.
+- **Breath stops with the blowing,** a little before the tone, as on the recordings.
+- **Breath** (0 to 200 %) is a parameter. 100 is Iowa's player. It changes what is heard, not what drives the reed, so notes speak the same at 0.
+- **Left over:** at mf the lowest notes have 10 dB too much above 12 kHz, held or starting.
+
 ## Listening log
 
 | Round | The owner heard | What was measured | Change |
@@ -350,3 +364,4 @@ column (bass 16), the research's own suggestion.
 | PR 5, EQ page | "The auto match fixes are pretty much indistinguishable" from the real thing. G♯4: +8.9 dB at 1233 Hz and +21 at 2469. Low notes: "probably noise across a spectrum", and a big difference at 2 to 4 kHz on D3 | Those two are G♯4's 3rd and 6th harmonics. D3's harmonics at 2 to 4 kHz were 4 to 9 dB too strong, and its breath from 0.7 to 3 kHz about 20 dB short | PR 5, third round: the match and the breath built in |
 | PR 5, third round | "Sounds great except for some noise introduced around A4-B4." The attack could use work, maybe nearer the end | A hiss at 3 kHz from the matching, and a second vibration of the reed on A4 and A♯4, older than that | Both mended in PR 5. Attacks: PR 7 |
 | PR 6 | "The slurs sound fine." The noise on A4 and A♯4 is "still there". Not sure what Glide is for | A narrow hump of hiss at 3 kHz, missed by summing too wide a band | Mended in PR 6, with a test. Next: attacks (PR 7) |
+| PR 6, hiss mended | "The noise is mostly gone, but I hear a click on the attack for those notes." Attacks in general: "just a little bit of breathiness that's missing" | A tick of the tube ringing, alone in silence; real breath starts 50 to 80 ms before the tone, the model's crept in with it | PR 7 |

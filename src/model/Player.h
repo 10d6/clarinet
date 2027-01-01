@@ -93,6 +93,7 @@ inline Hold holdFor(int instrument, int midi, double loudness) {
   const int i = std::min(static_cast<int>(y), kLoudnessSteps - 2);
   Hold h = holdAt(instrument, midi, t.effort[i] + (t.effort[i + 1] - t.effort[i]) * (y - i));
   h.gain = std::pow(10, (t.gain[i] + (t.gain[i + 1] - t.gain[i]) * (y - i)) / 20);
+  h.sound = t.sound[i] + (t.sound[i + 1] - t.sound[i]) * (y - i);
   return h;
 }
 
@@ -129,12 +130,12 @@ struct Style {
   const Hold* hold = nullptr;   // instead of the tables', for tests and fitting
   bool voiced = true;           // false: without Voicing.h, for fitting
 };
-inline constexpr double kBreathedRise = 0.03, kTonguedRise = 0.008;   // s
+inline constexpr double kBreathedRise = 0.03, kTonguedRise = 0.016;   // s
 // As a note starts the breath swings a little at the note's own pitch, so that it is
 // going before another resonance can take over. The research has nothing like it, and its
 // top notes often drop to the low register. A device, not something measured on a player.
 struct Nudge { double depth, periods, longest; };   // longest: s
-inline constexpr Nudge kNudge[kInstruments] = {{0.25, 20, 0.05}, {0.25, 20, 0.05}, {0.2, 20, 0.15}};
+inline constexpr Nudge kNudge[kInstruments] = {{0.25, 35, 0.09}, {0.25, 35, 0.09}, {0.2, 20, 0.15}};
 inline constexpr double kBassLowNudge = 0.4, kBassTopNudge = 0.5;   // the bass's low register is slow without, and its top three notes need it
 // More breath in the hardest tongue, a fraction. An ordinary one has none: the research's 30 % and 4 ms made the reed
 // slap shut as soft notes began, a burst of noise that real players don't make.
@@ -190,6 +191,7 @@ class Note {
     slurLeft = static_cast<int>(std::lround(kSlurMoves * rate));
     moveTo(loudness, 0);
     now.gain = goal.gain;   // each fingering keeps its own, and Clarinet fades between them
+    now.sound = goal.sound;
     if (down && dip >= 1) dip = 0;   // one still going goes on: starting again, here and below, would be a jump
     swings = kSlurNudge[instrument];
     if (instrument == kBass && midi >= kBassTop - 1) swings = kBassTopNudge;
@@ -214,12 +216,15 @@ class Note {
       now.breath += (goal.breath - now.breath) / left;
       now.opening += (goal.opening - now.opening) / left;
       now.gain += (goal.gain - now.gain) / left;
+      now.sound += (goal.sound - now.sound) / left;
       --left;
     }
     Hold h = now;
+    h.sound *= std::sqrt(risen(time / rise));   // air is heard as soon as it moves
     h.breath *= risen(time / rise) * (1 + extra * std::exp(-time / kTongueFade));
     if (stopping >= 0) {
       stopping += 1 / rate;
+      h.sound *= std::pow(std::max(1 - stopping / fall, 0.0), 2);   // as soon as a real one's goes
       h.breath *= std::max(1 - stopping / fall, 0.0);   // straight down: a gentler start is heard as a late key-up
     }
     h.nudge = nudge * std::max(1 - time / nudgeTime, 0.0);

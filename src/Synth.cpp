@@ -42,7 +42,7 @@ struct Player : Voice {
 };
 
 struct ClarinetSynth : Synth {
-  Param instrument, dynamics, velLoudness, attack, velAttack, release, steady;
+  Param instrument, dynamics, velLoudness, attack, velAttack, release, steady, breath;
 
   void defineParams(ParamBuilder& b) override {
     instrument = b.add("instrument").name("Instrument").choices({"B♭", "A", "Bass"}).group("Playing");   // as clarinet::Instrument: add to the end only
@@ -52,6 +52,7 @@ struct ClarinetSynth : Synth {
     attack = b.add("attack").name("Attack").range(0, 100).def(50).unit("%").group("Playing");
     velAttack = b.add("attack.vel").name("Velocity to Attack").range(0, 100).def(50).unit("%").group("Playing");
     release = b.add("release").name("Release").range(0.05, 0.8).log().def(0.22).unit("s").group("Playing");
+    breath = b.add("breath").name("Breath").range(0, 200).def(100).unit("%").modulatable().group("Player");
     steady = b.add("steady").name("Pitch Correction").range(0, 100).def(50).unit("%").group("Player");
   }
 
@@ -141,6 +142,7 @@ void Player::render(VoiceContext& ctx, Buffer& out) {
   } else if (playing >= 0) {
     instruments[static_cast<std::size_t>(playing)].clarinet.moveTo(loudness, ratio, static_cast<double>(out.frames) / sampleRate);
   }
+  if (playing >= 0) instruments[static_cast<std::size_t>(playing)].clarinet.setBreath(ctx.get(synth.breath) / 100);
   if (!held && playing >= 0) instruments[static_cast<std::size_t>(playing)].clarinet.stop(ctx.get(synth.release));
 
   for (auto& i : instruments) {

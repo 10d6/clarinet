@@ -10,6 +10,7 @@
       { "param": "release", "info": "How long the breath takes to stop. A real player's notes end like about 0.2 to 0.25 s." }
     ] },
     { "title": "Player", "controls": [
+      { "param": "breath", "info": "How much air is heard around the note: at 100% as much as a recorded player's. It begins with the tongue, a moment before the note." },
       { "param": "steady", "label": "Tuning", "info": "A clarinet is sharp when soft: about 15 cents on low notes. At 100% the player corrects all of it, at 0% none. Every note is in tune at mf either way." }
     ] },
     { "kit": "voices" },
