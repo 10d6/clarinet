@@ -219,16 +219,21 @@ inline constexpr double kBassLowNudge = 0.4, kBassTopNudge = 0.5;   // the bass'
 inline constexpr double kHardExtra = 0.12;
 
 // A slur: the fingers change over `kSlurFade` while the breath and lips move to the next note's over `kSlurMoves`.
-// The research takes 12 ms; 8 dips less and lands sooner.
-inline constexpr double kSlurFade = 0.008, kSlurMoves = 0.02;   // s
+// As long as the research's, but easing in and out: in a straight line, its two corners are ticks. Going down takes longer,
+// or the lowest notes tick all the same.
+inline constexpr double kSlurFade = 0.012, kSlurFadeDown = 0.016, kSlurMoves = 0.02;   // s
 // Going down over the break the clarion would hold on, so the breath eases for a moment, as players' does. The research
 // needs 90 % for 60 ms, which nearly silences soft notes; with the ripple below this is enough. More at full loudness.
-inline constexpr double kBreakDip[kInstruments] = {0.3, 0.3, 0.7}, kBreakDipLoud[kInstruments] = {0.5, 0.5, 0.8}, kBreakDipTime = 0.03;   // a fraction; s
+inline constexpr double kBreakDip[kInstruments] = {0.25, 0.25, 0.7}, kBreakDipLoud[kInstruments] = {0.4, 0.4, 0.8}, kBreakDipTime = 0.03;   // a fraction; s
 inline constexpr int kDipLeap = 5;   // semitones down, in either register: the same thing happens on leaps
 // The breath swings at the new pitch for a while, as at a start. Without it soft notes, blown barely over what they
 // need, take up to 0.4 s to grow. It comes in over `kSlurNudgeRise`: any faster is heard as a click.
-inline constexpr double kSlurNudge[kInstruments] = {0.2, 0.2, 0.2}, kSlurNudgePeriods = 40, kSlurNudgeRise = 0.01;   // s
+inline constexpr double kSlurNudge[kInstruments] = {0.2, 0.2, 0.2}, kSlurNudgePeriods = 40, kSlurNudgeRise = 0.02;   // s
+inline constexpr double kSlurSmallNudge = 0.12;   // up to a fourth: more rattled the A's reed on its first clarion note
 inline constexpr double kSlurStepNudge = 0.07;   // a step needs less, and in trills, runs and glides it never stops and would make them bright
+// Loud, the clarion is blown nearly as hard as it stays clean. Landing there the reed rattles for 0.1 s, 15 dB under the note, so
+// the player eases off by this much and comes back. Softer it isn't needed, and makes big leaps worse.
+inline constexpr double kLandEase = 0.06, kLandTime = 0.2;   // a fraction, at ff; s
 
 inline double risen(double x) { return 0.5 - 0.5 * std::cos(kPi * std::clamp(x, 0.0, 1.0)); }
 
@@ -246,6 +251,7 @@ class Note {
     stopping = -1;
     dip = 1;
     swing = swingTime = swingNow = 0;
+    landed = kLandTime;
     const double t = std::clamp(style.tongue, 0.0, 1.0), hard = std::clamp(style.tongue - 1, 0.0, 0.5) * 2;
     rise = kBreathedRise * std::pow(kTonguedRise / kBreathedRise, t) * (1 + kSoftRise * std::max(1 - 2 * loudness, 0.0));
     extra = hard * kHardExtra * (1 - std::clamp(loudness, 0.0, 1.0));
@@ -273,8 +279,10 @@ class Note {
     swings = kSlurNudge[instrument];
     if (instrument == kBass && midi >= kBassTop - 1) swings = kBassTopNudge;
     if (dip <= 0) eases = kBreakDip[instrument] + (kBreakDipLoud[instrument] - kBreakDip[instrument]) * loud;
-    if (leap <= 2) swings = std::min(swings, kSlurStepNudge);
+    if (leap <= 5) swings = std::min(swings, leap <= 2 ? kSlurStepNudge : kSlurSmallNudge);
     swung = swingNow;
+    eased = instrument != kBass && columnOf(instrument, midi).clarion ? kLandEase * loud : 0;
+    landed = 0;
     swing = 0;
     swingTime = kSlurNudgePeriods / nominalHz(midi);
   }
@@ -309,6 +317,10 @@ class Note {
       dip += 1 / (rate * kBreakDipTime);
       h.breath *= 1 - eases * std::sin(kPi * std::min(dip, 1.0));
     }
+    if (landed < kLandTime) {
+      landed += 1 / rate;
+      h.breath *= 1 - eased * risen(landed / 0.02) * std::max(1 - landed / kLandTime, 0.0);
+    }
     if (swing < swingTime) {
       swing += 1 / rate;
       const double in = risen(swing / kSlurNudgeRise);
@@ -325,6 +337,7 @@ class Note {
   int instrument = 0, midi = 60;
   Hold now, goal;
   int left = 0, slurLeft = 0;
+  double landed = kLandTime, eased = 0;
   double nudge = 0;
   double time = 0, rise = 0.004, extra = 0, nudgeTime = 0.02;
   double stopping = -1, fall = 0;
