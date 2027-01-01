@@ -169,7 +169,7 @@ static void notes(const std::string& root, double rate) {
       const double loudness = loudnessOf(rows[r][2]);
       const bool expected = rows[r][3] == "1";
       const Hold hold = researchHold(k, midi, loudness);
-      const Heard h = ending(play(c, rate, 3, k, midi, loudness, {0, 0, &hold}), rate, nominalHz(midi));
+      const Heard h = ending(play(c, rate, 3, k, midi, loudness, {0, 0, false, &hold}), rate, nominalHz(midi));
       if (h.right && !expected) more += " " + name(k, midi, loudness);
       if (!expected) continue;
       ++all;
@@ -232,7 +232,7 @@ static void tuning(double rate, int step) {
     const auto judge = [&](const Heard& h, int midi, double loudness, double asked) {
       const std::string what = name(k, midi, loudness) + (asked ? asked > 0 ? "+2" : "-2" : "");
       if (!h.right) {
-        (k == kBass && midi == 70 && asked ? known : lost) += " " + what;   // the bass's top note drops out when bent: PR 7
+        (k == kBass && midi == 70 && asked ? known : lost) += " " + what;   // the bass's top note drops out when bent: PR 8
         return;
       }
       const double d = std::abs(1200 * std::log2(h.hz / nominalHz(midi)) - asked);
@@ -363,6 +363,37 @@ static void swellsAndEnds(double rate, int step) {
   }
 }
 
+// One pitch at a time. With too much breath for the lips, the reed can vibrate at a second pitch beside the note's: the
+// note still speaks and is in tune, but with stray tones and noise. Without breath noise nothing should lie between the
+// harmonics. Not the bass: many of its notes do this (docs/PLAN.md, PR 8).
+static void onePitch(double rate, int step) {
+  Clarinet c;
+  c.prepare(rate);
+  for (int k : {kBFlat, kA}) {
+    double most = -200;
+    std::string worst;
+    for (int midi = kRanges[k].lowest; midi <= kRanges[k].highest; midi += midi < kRanges[k].lowest + 16 ? step : 1)
+      for (int semitones : {0, -2, 2})
+        for (int i = 0; i <= 20; i += semitones ? 2 : 1) {
+          const double loudness = i / 20.0;
+          const auto x = play(c, rate, 1.2, k, midi, loudness, {1, 0}, 3, std::exp2(semitones / 12.0));
+          const int n = static_cast<int>(0.7 * rate);
+          const float* from = x.data() + x.size() - n;
+          const double hz = hear(from, n, 440 * std::exp2((midi + semitones - 69) / 12.0), rate).hz, df = rate / kPoints;
+          const auto s = spectrum(from, n);
+          double on = 1e-30, off = 0;
+          for (std::size_t b = static_cast<std::size_t>(100 / df); b < static_cast<std::size_t>(16000 / df); ++b) {
+            const double of = b * df / hz, away = std::abs(of - std::round(of)) * hz;
+            (away < 12 ? on : off) += s[b] * s[b];
+          }
+          const double d = 10 * std::log10(off / on + 1e-30);
+          if (d > most) { most = d; worst = name(k, midi, loudness) + (semitones ? (semitones > 0 ? "+2" : "-2") : ""); }
+        }
+    std::printf("%s one pitch: %.0f dB between the harmonics at most (%s)\n", kNames[k], most, worst.c_str());
+    check(most < -50, std::string(kNames[k]) + ": one pitch at a time");
+  }
+}
+
 int main(int argc, char** argv) {
   const std::string root = argc > 1 ? argv[1] : ".", what = argc > 2 ? argv[2] : "";
   const bool all = what == "all";
@@ -372,6 +403,7 @@ int main(int argc, char** argv) {
   tuning(48000, all ? 1 : 4);
   evenness(48000);
   attacks(48000);
+  onePitch(48000, all ? 1 : 4);
   swellsAndEnds(48000, all ? 1 : 3);
   if (all) {   // the other rates hosts run at
     for (double rate : {44100.0, 88200.0, 96000.0}) notes(root, rate);

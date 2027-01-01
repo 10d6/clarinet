@@ -1,0 +1,224 @@
+// What the tube model leaves out of the sound, put back outside it: nothing here
+// reaches the reed. Fitted to two real B flat clarinets together (TinySOL and the
+// University of Iowa's) and to Iowa's bass; see docs/PLAN.md, PR 5.
+//
+// - A ring at a fixed pitch, whatever the note: about 3.4 kHz on the B flat, 2 kHz
+//   on the bass. The model's mouthpiece is a plain cylinder; a real one has a chamber.
+// - Weaker even harmonics in the low register, the hollow sound of a clarinet.
+// - What a real clarinet has above 6 kHz, where the model has next to nothing: faint tones,
+//   and breath noise all the way up.
+// - Each note's own colour: every harmonic as strong as the real clarinet's (Voicing.h). The
+//   three above are the general shape; this is the rest. Without it the model sounds close
+//   but not the same; with it the owner couldn't tell them apart.
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+#include "Tables.h"
+#include "Tube.h"
+#include "Voicing.h"
+
+namespace clarinet {
+
+struct Band { double hz, db, q; };
+// Two bells and a high shelf. The first two overlap: the hump they make on the B flat is 18 dB, not 25, and on the bass 8.
+inline constexpr Band kRing[kInstruments][3] = {
+  {{1865, -11.1, 0.97}, {3339, 25.0, 0.99}, {6400, 17.6, 1.20}},
+  {{1865, -11.1, 0.97}, {3339, 25.0, 0.99}, {6400, 17.6, 1.20}},
+  {{945, -11.1, 0.68}, {2573, 18.0, 0.55}, {2500, -13.3, 1.20}},
+};
+
+// How much weaker the 2nd harmonic is than the model's, dB. The 4th gets about a third of it.
+inline double evensDown(int instrument, int midi) {
+  if (instrument == kBass) return midi < 57 ? 5 : 0;
+  const int written = midi - (instrument == kA ? 49 : 50);   // semitones above the lowest
+  if (written > 18) return 0;                                // the clarion's are right as they are
+  const double x[] = {0, 3, 6, 17, 18}, y[] = {6, 9, 17, 14, 17};
+  int i = 0;
+  while (i < 3 && written > x[i + 1]) ++i;
+  return y[i] + (y[i + 1] - y[i]) * (written - x[i]) / (x[i + 1] - x[i]);
+}
+
+// The tones above the ring are its own harmonics: the ring, squared and cubed. Levels are against the ring's.
+inline constexpr double kSquared[kInstruments] = {0.045, 0.045, 0.018}, kCubed[kInstruments] = {0.010, 0.010, 0.004};
+
+// Breath noise. The tube's own is 20 to 40 dB short below 2 kHz, where the real clarinet's is even
+// from 200 Hz up to `corner`, and `above` times that further up. Level against the note's; `loud`: how
+// much more there is at ff than at mf. The second level is for the clarion.
+struct Breath { double level, clarion, loud, corner, above; };
+inline constexpr Breath kBreath[kInstruments] = {{0.028, 0.0135, 1.4, 4000, 0.4}, {0.028, 0.0135, 1.4, 4000, 0.4}, {0.040, 0.040, 1.4, 4000, 0.3}};
+
+// Above this the model of the bass sizzles, 20 dB over the real one at 10 to 17 kHz.
+inline constexpr double kSizzleHz = 8000;
+
+class Tone {
+ public:
+  // The only call that allocates.
+  void prepare(double sampleRate) {
+    rate = sampleRate;
+    begin = 1 - std::exp(-kVoiceEvery / (kVoiceBegins * rate));
+    glide = 1 - std::exp(-kVoiceEvery / (0.015 * rate));
+    quick = 1 - std::exp(-1 / (0.008 * rate));
+    noiseScale = 1.7320508 * std::sqrt(rate / 48000);   // the same amount per Hz at any rate
+    past.assign(static_cast<std::size_t>(rate / kLowestHz) + 8, 0.f);
+  }
+
+  void setAir(double amount) { air = amount; }        // of the breath noise: 1 as real players'
+  void setLoudness(double l) { loudGoal = std::clamp(l, 0.0, 1.0); }
+
+  void start(int instrument, int midi, double hz, double loudness, std::uint32_t seed, bool voiced = true) {
+    kind = instrument;
+    lowest4 = instrument != kBass && midi - kRanges[instrument].lowest < 4;
+    setLoudness(loudness);
+    loud = loudGoal;
+    breath = midi < (instrument == kBass ? 57 : instrument == kA ? 68 : 69) ? kBreath[kind].level : kBreath[kind].clarion;
+    random = seed * 747796405u + 2891336453u;
+    level = ringLevel = 0;
+    std::fill(past.begin(), past.end(), 0.f);
+    at = 0;
+    amount = (1 - std::pow(10, -evensDown(instrument, midi) / 20)) / 0.75;
+    setPitch(hz);
+    // The sound waits for the middle of the smoothing below, by whole samples so that it isn't dulled,
+    // and as long throughout the note; with room for a bend down.
+    wait = amount > 0 ? static_cast<int>(std::ceil(period / 12 * 1.13)) : 0;
+    ring = pass(kRing[instrument][1].hz, 0.8, kBand);
+    for (int i = 0; i < 2; ++i) above[i] = pass(4600, i ? 1.31 : 0.54, kHigh);   // together, a 4th-order Butterworth
+    hiss[0] = pass(200, 0.7, kHigh);
+    hiss[1] = pass(kBreath[instrument].corner, 0.6, kLow);
+    for (int i = 0; i < 2; ++i) sizzle[i] = pass(kSizzleHz, i ? 1.31 : 0.54, kLow);
+    voicing = voiced ? &kVoicing[instrument][midi - kRanges[instrument].lowest] : nullptr;
+    own = 440 * std::exp2((midi - 69) / 12.0);
+    bands = 0;
+    for (double f = own; bands < kVoiceBands && (bands < kVoiceHarmonics || f < kVoiceTop); ++bands) {
+      places[bands] = f;
+      voices[bands] = {};
+      f = bands + 1 < kVoiceHarmonics ? f + own : bands + 1 == kVoiceHarmonics ? (kVoiceHarmonics + 0.5) * own * std::exp2(1.0 / 12) : f * std::exp2(1.0 / 6);
+    }
+    begun = 0;
+    voice();
+    for (int i = 0; i < 3; ++i) {
+      const Band& b = kRing[instrument][i];
+      const double a = std::pow(10, b.db / 40), w = 2 * kPi * std::min(b.hz, 0.45 * rate) / rate, c = std::cos(w), s = std::sin(w) / (2 * b.q);
+      Section& t = sections[i];
+      double a0;
+      if (i < 2) {
+        a0 = 1 + s / a;
+        t = {(1 + s * a) / a0, -2 * c / a0, (1 - s * a) / a0, -2 * c / a0, (1 - s / a) / a0};
+      } else {
+        const double r = 2 * std::sqrt(a) * s;
+        a0 = (a + 1) - (a - 1) * c + r;
+        t = {a * ((a + 1) + (a - 1) * c + r) / a0, -2 * a * ((a - 1) + (a + 1) * c) / a0, a * ((a + 1) + (a - 1) * c - r) / a0, 2 * ((a - 1) - (a + 1) * c) / a0, ((a + 1) - (a - 1) * c - r) / a0};
+      }
+    }
+  }
+
+  // The pitch that sounds.
+  void setPitch(double hz) { pitch = hz; period = std::min(rate / std::max(hz, kLowestHz), static_cast<double>(past.size() - 8) * 0.75); }
+
+  double process(double x) {
+    if (amount > 0) {
+      past[static_cast<std::size_t>(at)] = static_cast<float>(x);
+      // The sound and itself half a period ago: the odd harmonics cancel. Smoothed over a sixth of a period, which
+      // leaves all of the 2nd harmonic, a third of the 4th and none of the 6th. Less of that.
+      const double apart = std::min(period / 12, static_cast<double>(wait)), half = period / 2;
+      const double evens = 0.125 * (ago(wait - apart) + ago(wait + apart) + ago(wait - apart + half) + ago(wait + apart + half)) + 0.25 * (ago(wait) + ago(wait + half));
+      x = past[index(wait)] - amount * evens;
+      if (++at == static_cast<int>(past.size())) at = 0;
+    }
+    for (Section& s : sections) x = s.run(x);
+    if (kind == kBass) x = sizzle[1].run(sizzle[0].run(x));
+
+    const double r = ring.run(x);
+    ringLevel += (std::abs(r) - ringLevel) * quick;
+    const double shape = std::clamp(r / (ringLevel + 1e-9), -4.0, 4.0);
+    x += above[1].run(above[0].run(ringLevel * shape * shape * (kSquared[kind] + kCubed[kind] * shape)));
+
+    if (++count >= kVoiceEvery) {
+      count = 0;
+      loud += (loudGoal - loud) * glide;
+      begun = begun > 0.98 ? 1 : begun + (1 - begun) * begin;
+      if (begun < 1 || voicedBegun < 1 || std::abs(loud - voicedLoud) > 0.004 || std::abs(pitch / voicedPitch - 1) > 0.0005) voice();
+    }
+    for (int i = 0; i < used; ++i) x = voices[active[i]].run(x);
+
+    level += (std::abs(x) - level) * quick;
+    const Breath& b = kBreath[kind];
+    const double w = hiss[0].run(white()), noise = above4k * w + (1 - above4k) * hiss[1].run(w);
+    // A little of the noise comes in pulses, with the note.
+    return x + noise * breath * louder * air * (level + 0.1 * x);
+  }
+
+ private:
+  static constexpr double kLowestHz = 30;
+  struct Section {
+    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+    double run(double x) {
+      double y = b0 * x + z1;
+      if (std::abs(y) < 1e-15) y = 0;
+      z1 = b1 * x - a1 * y + z2;
+      z2 = b2 * x - a2 * y;
+      return y;
+    }
+  };
+  // The bells that give each harmonic its strength, for the loudness and pitch of now.
+  void voice() {
+    voicedLoud = loud;
+    voicedPitch = pitch;
+    voicedBegun = begun;
+    louder = std::pow(kBreath[kind].loud, 2 * loud - 1);
+    // The B flat's four lowest notes have 8 dB less of the breath's top, except when loud.
+    above4k = kBreath[kind].above * (lowest4 ? 0.4 + 0.6 * std::max(2 * loud - 1, 0.0) : 1);
+    const int from = loud < 0.5 ? 0 : 1;
+    const double part = loud * 2 - from;
+    used = 0;
+    if (!voicing) return;
+    for (int i = 0; i < bands; ++i) {
+      const bool harmonic = i < kVoiceHarmonics;
+      const double f = harmonic ? places[i] * pitch / own : places[i];   // the harmonics' follow a bend
+      double db = voicing->gain[from][i] * (1 - part) + voicing->gain[from + 1][i] * part;
+      if (db > 0) db *= begun;   // a note's start holds every frequency for a moment: raised, that is a burst
+      if (f > 0.45 * rate || (std::abs(voicing->gain[0][i]) < 0.3 && std::abs(voicing->gain[1][i]) < 0.3 && std::abs(voicing->gain[2][i]) < 0.3)) continue;
+      const double a = std::exp2(db * 0.0830482), w = 2 * kPi * f / rate, c = std::cos(w), s = std::sin(w) / (2 * (harmonic ? 1.2 * (i + 1) : 6.5)), a0 = 1 / (1 + s / a);
+      Section& t = voices[i];
+      t.b0 = (1 + s * a) * a0; t.b1 = t.a1 = -2 * c * a0; t.b2 = (1 - s * a) * a0; t.a2 = (1 - s / a) * a0;
+      active[used++] = i;
+    }
+  }
+  enum Kind { kLow, kBand, kHigh };
+  Section pass(double hz, double q, Kind k) const {
+    const double w = 2 * kPi * std::min(hz, 0.45 * rate) / rate, c = std::cos(w), s = std::sin(w) / (2 * q), a0 = 1 + s;
+    const double b1 = k == kLow ? 1 - c : k == kHigh ? -(1 + c) : 0, b0 = k == kBand ? s : std::abs(b1) / 2;
+    return {b0 / a0, b1 / a0, (k == kBand ? -s : b0) / a0, -2 * c / a0, (1 - s) / a0};
+  }
+  double white() {
+    random = random * 747796405u + 2891336453u;
+    const std::uint32_t w = ((random >> ((random >> 28) + 4)) ^ random) * 277803737u;
+    return (static_cast<double>((w >> 22) ^ w) / 2147483648.0 - 1) * noiseScale;
+  }
+  std::size_t index(int back) const { const int i = at - back; return static_cast<std::size_t>(i < 0 ? i + static_cast<int>(past.size()) : i); }
+  double ago(double back) const {
+    const int i = static_cast<int>(back);
+    const double f = back - i, a = past[index(i)];
+    return a + (past[index(i + 1)] - a) * f;
+  }
+  double rate = 48000, amount = 0, period = 100;
+  int wait = 0, at = 0;
+  std::vector<float> past;
+  Section sections[3], ring, above[2], hiss[2], sizzle[2];
+  static constexpr double kVoiceBegins = 0.05;   // s
+  static constexpr int kVoiceEvery = 64;    // samples between looks at the loudness and pitch
+  const Voicing* voicing = nullptr;
+  Section voices[kVoiceBands];
+  double places[kVoiceBands] = {}, own = 440, pitch = 440, loud = 0.5, loudGoal = 0.5, voicedLoud = 0.5, voicedPitch = 440, glide = 0.1, breath = 0, above4k = 0.4;
+  double begun = 1, voicedBegun = 1, begin = 0.03;   // 0 to 1 as a note begins
+  int active[kVoiceBands] = {}, bands = 0, used = 0, count = 0;
+  double level = 0, ringLevel = 0, quick = 0.002, louder = 1, air = 1, noiseScale = 1.732;
+  int kind = 0;
+  bool lowest4 = false;
+  std::uint32_t random = 1;
+};
+
+}  // namespace clarinet

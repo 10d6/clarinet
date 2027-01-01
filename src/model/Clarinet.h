@@ -1,12 +1,13 @@
 // One clarinet and its player, from the breath to the pressure 1 m away.
 //
 //   Note -> Tube (reed and air column) -> the open holes and the bell, down to
-//           (at least 88.2 kHz)            the output's rate
+//           (at least 88.2 kHz)            the output's rate -> Tone (the ring, and hollower low notes)
 #pragma once
 
 #include <vector>
 
 #include "Player.h"
+#include "Tone.h"
 #include "Tube.h"
 
 namespace clarinet {
@@ -25,7 +26,7 @@ class Clarinet {
   void start(int instrument, int midi, double loudness, double ratio = 1, const Style& style = {}, std::uint32_t seed = 1);
   // While it sounds: reached over `seconds`.
   void moveTo(double loudness, double ratio, double seconds);
-  void setNoise(double amount) { tube.setNoise(amount); }
+  void setNoise(double amount) { tube.setNoise(amount * noiseShare); tone.setAir(amount); }   // 1 as real players'
   void stop(double seconds) { note.stop(seconds); }
   bool blowing() const { return alive && note.blowing(); }
   // False once a stopped note has rung out, and before the first.
@@ -41,6 +42,10 @@ class Clarinet {
   int times = 2;
   Note note;
   Tube tube;
+  Tone tone;
+  bool toned = true;
+  int instrument = 0, midi = 60;
+  double hzNow = 440, hzGoal = 440;
   bool alive = false;
   double ratioNow = 1, ratioGoal = 1;
   int ratioSteps = 0;
@@ -50,7 +55,7 @@ class Clarinet {
   int size = 0, at = 0;
   float wave[Tube::kStep] = {};
   int used = Tube::kStep;
-  double gain = 1, gainStep = 0;            // now, and by how much it moves per output sample
+  double gain = 1, gainStep = 0, noiseShare = 1;            // now, and by how much it moves per output sample
   int quiet = 0;                            // output samples since anything was heard
   double x1 = 0, x2 = 0, y1 = 0, y2 = 0;   // the high-pass that removes the steady part
   double b0 = 1, a1 = 0, a2 = 0;

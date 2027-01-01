@@ -13,7 +13,7 @@ struct ClarinetSynth;
 
 // One player. There is no kit envelope: the breath and the reed shape the note.
 //
-// Every note is tongued for now (slurs are PR 5 of docs/PLAN.md). A new note
+// Every note is tongued for now (slurs are PR 6 of docs/PLAN.md). A new note
 // starts on a clarinet of its own while the last one rings out, so nothing clicks.
 struct Player : Voice {
   explicit Player(ClarinetSynth& s) : synth(s) {}
