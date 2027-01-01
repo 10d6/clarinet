@@ -378,7 +378,7 @@ static void ticks(double rate) {
         double low[4] = {}, high[4] = {}, held = 0;
         const double a = 1 - std::exp(-2 * kPi * 2000 / rate), b = 1 - std::exp(-2 * kPi * 6000 / rate);
         const std::size_t step = static_cast<std::size_t>(0.005 * rate);
-        for (std::size_t i = x.size() / 2; i < x.size(); ++i) held += x[i] * x[i] / static_cast<double>(x.size() - x.size() / 2);
+        for (std::size_t i = x.size() / 2; i < x.size(); ++i) held += static_cast<double>(x[i]) * x[i] / static_cast<double>(x.size() - x.size() / 2);
         std::vector<double> level(8);   // of 5 ms each
         for (std::size_t i = 0; i < step * level.size(); ++i) {
           double y = x[i];
