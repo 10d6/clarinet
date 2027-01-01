@@ -46,6 +46,10 @@ class Tube {
   // From rest. ratio: how much higher than the fingering's own pitch.
   void start(int instrument, const AirColumn& column, double ratio, const Hold& hold, std::uint32_t seed);
   void setRatio(double ratio);
+  // Other fingers, while the reed plays on: what comes back fades from this air column's to the next over `seconds`.
+  // Not again until `slurring` is over.
+  void slurTo(const AirColumn& column, double ratio, double seconds);
+  bool slurring() const { return fade < 1; }
   void setNoise(double amount) { noise = amount * kPlayersNoise * kBreathNoise; }
 
   // The next `count` samples, with breath and lips on their way to `to`.
@@ -57,6 +61,9 @@ class Tube {
   const Reed* reed = nullptr;
   const AirColumn* air = nullptr;
   std::vector<float> back;                    // the air column, its last tap first
+  std::vector<float> left;                    // and the one a slur leaves
+  double fade = 1, fadeBy = 0;                // from `left` to `back`
+  int leftTaps = 0;
   std::vector<float> past;                    // the waves, twice over, so that any stretch is in one piece
   int taps = 0, size = 0, at = 0;
   double ratioNow = 0;

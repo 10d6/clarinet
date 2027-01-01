@@ -132,9 +132,8 @@ def header(B, C, X, notes, limits, commit):
     o += ["", "// How the player blows: breath as a fraction above the threshold, and the lips' opening in mm. The A is played as the B flat.", "struct Setting { double margin, opening; };",
           "inline constexpr Setting kSettings[kInstruments][2][3] = {   // low register, clarion; pp, mf, ff"]
     for k in KINDS: o.append("  {" + ", ".join("{" + ", ".join(row((P[C.OF[k]][f"{r}_{d}"]["breath_margin"], P[C.OF[k]][f"{r}_{d}"]["opening_mm"])) for d in LOUD) + "}" for r in ("low", "clarion")) + f"}},  // {TITLE[k]}")
-    t, dip = C.TONGUE, C.DIP
+    t = C.TONGUE
     o += ["};", "", "// A tongued start: extra breath (a fraction, at pp; none at ff) that fades, and how fast the breath rises.", f"inline constexpr double kTongueExtra = {g(t[0])}, kTongueFade = {g(t[1])}, kTongueRise = {g(t[2])};   // s", "",
-          "// Slurs: how long the fingers take, and going down out of the clarion, how far the breath dips and for how long.", f"inline constexpr double kSlurFade = {g(C.FADE)}, kBreakDip = {g(dip[0])}, kBreakDipTime = {g(dip[1])};   // s", "",
           "// Breath noise: random movement of the slit's area, rms, as a fraction (white noise averaged over 8 samples, times sqrt 8).", f"inline constexpr double kBreathNoise = {g(C.R.NOISE)};", ""]
     for k in KINDS: o.append(f"extern const AirColumn kAir{TITLE[k].title().replace(' ', '')}[{len(notes[k])}];")
     o += ["", "struct Range {", "  const AirColumn* columns;     // lowest note first, every semitone", "  const int (*threshold)[kMaxOpenings];", "  int lowest, highest;          // MIDI", "};", "inline constexpr Range kRanges[kInstruments] = {"]

@@ -1,6 +1,6 @@
 // Plays the model on its own, without synthkit: separate notes, one after another.
 //   clarinet_play out.wav bb "58:p 60:mf:.5 -:1 63:f:2" [tempo] [seconds of release]
-// bb, a or bass. Each note is MIDI number (as it sounds):loudness:beats; - is a rest. Loudness: pp p mp mf f ff, or 0 to 1.
+// bb, a or bass. Each note is MIDI number (as it sounds):loudness:beats; ~60 slurs to it from the note before; - is a rest. Loudness: pp p mp mf f ff, or 0 to 1.
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -25,7 +25,11 @@ int main(int argc, char** argv) {
   };
   std::istringstream notes(argv[3]);
   std::uint32_t seed = 0;
-  for (std::string word; notes >> word;) {
+  std::vector<std::string> words;
+  for (std::string word; notes >> word;) words.push_back(word);
+  for (std::size_t w = 0; w < words.size(); ++w) {
+    const bool slurred = words[w][0] == '~', slurs = w + 1 < words.size() && words[w + 1][0] == '~';
+    const std::string word = words[w].substr(slurred);
     std::string part[3] = {"-", "mf", "1"};
     std::istringstream s(word);
     for (auto& p : part) if (!std::getline(s, p, ':')) break;
@@ -35,7 +39,11 @@ int main(int argc, char** argv) {
     static const double values[] = {0, 0.2, 0.35, 0.5, 0.75, 1};
     double loudness = part[1].empty() ? 0.5 : std::atof(part[1].c_str());
     for (int i = 0; i < 6; ++i) if (part[1] == names[i]) loudness = values[i];
-    c.start(instrument, std::atoi(part[0].c_str()), loudness, 1, {1, 1}, ++seed);
+    const int midi = std::atoi(part[0].c_str());
+    const double ratio = clarinet::playable(instrument, midi) ? clarinet::ratioFor(instrument, midi, 0, loudness, 1) : 1;
+    if (slurred) c.slurTo(midi, loudness, ratio);
+    else c.start(instrument, midi, loudness, ratio, {1, 1}, ++seed);
+    if (slurs) { render(length); continue; }
     render(length - release);
     c.stop(release);
     render(release);

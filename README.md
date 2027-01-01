@@ -5,8 +5,8 @@ of a real instrument. It is a synth built on
 [synthkit](https://github.com/10d6/synthkit), and runs in the browser and as a
 VST3 / AU plugin.
 
-**Status:** playable, every note tongued. The B♭ and A cover their low register and clarion (up to written C6); the bass is
-early. Slurs come with PR 6 of [the plan](docs/PLAN.md).
+**Status:** playable, tongued and slurred. The B♭ and A cover their low register and clarion (up to written C6); the bass is
+early. What comes next is in [the plan](docs/PLAN.md).
 
 ## Playing it
 

@@ -52,6 +52,7 @@ void Tube::prepare(double rate) {
   for (const Reed& r : kReeds) longest = std::max(longest, r.reflectionTaps);
   size = static_cast<int>(std::ceil(longest * rate / kTableRate / kLowestRatio)) + 2;
   back.assign(static_cast<std::size_t>(size), 0.f);
+  left.assign(static_cast<std::size_t>(size), 0.f);
   past.assign(static_cast<std::size_t>(2 * size), 0.f);
   air = nullptr;
 }
@@ -73,7 +74,19 @@ void Tube::start(int instrument, const AirColumn& column, double ratio, const Ho
   p = phase = 0;
   random = seed * 747796405u + 2891336453u;
   ratioNow = 0;
+  fade = 1;
   setRatio(ratio);
+}
+
+void Tube::slurTo(const AirColumn& column, double ratio, double seconds) {
+  std::swap(left, back);
+  leftTaps = taps;
+  air = &column;
+  ratioNow = 0;
+  setRatio(ratio);
+  if (now.nudge <= 0) phase = 0;   // so that the nudge starts from nothing; one still going goes on
+  fade = 0;
+  fadeBy = 1 / std::max(seconds * fs, 1.0);
 }
 
 void Tube::setRatio(double ratio) {
@@ -117,7 +130,12 @@ void Tube::run(const Hold& to, float* wave, int count, double* pressure) {
     h = next;
 
     // What comes back. The first tap is 0, so the wave being made isn't needed.
-    const double returned = dot(filter, past.data() + at + size - taps + 1, taps - 1);
+    double returned = dot(filter, past.data() + at + size - taps + 1, taps - 1);
+    if (fade < 1) {
+      returned = fade * returned + (1 - fade) * dot(left.data(), past.data() + at + size - leftTaps + 1, leftTaps - 1);
+      fade = std::min(fade + fadeBy, 1.0);
+      if (fade > 1 - 1e-9) fade = 1;
+    }
 
     // The slit: it closes gradually, over a share of the lips' opening.
     const double soft = reed->gradual * rest, x = h / soft;

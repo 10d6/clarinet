@@ -67,6 +67,19 @@ class Tone {
   }
 
   void setAir(double amount) { air = amount; }        // of the breath noise: 1 as real players'
+  // Takes over from another note's of the same instrument, in a slur: the sound goes on, so what it has heard does too.
+  // With an empty delay line the slur would click as it filled.
+  void follow(const Tone& last) {
+    std::copy(last.past.begin(), last.past.end(), past.begin());
+    at = last.at;
+    for (int i = 0; i < 3; ++i) sections[i] = last.sections[i];
+    for (int i = 0; i < 2; ++i) { above[i] = last.above[i]; hiss[i] = last.hiss[i]; sizzle[i] = last.sizzle[i]; }
+    ring = last.ring;
+    level = last.level;
+    ringLevel = last.ringLevel;
+    begun = kSlurBegins;
+    voice();
+  }
   void setLoudness(double l) { loudGoal = std::clamp(l, 0.0, 1.0); }
 
   void start(int instrument, int midi, double hz, double loudness, std::uint32_t seed, bool voiced = true) {
@@ -119,15 +132,15 @@ class Tone {
   void setPitch(double hz) { pitch = hz; period = std::min(rate / std::max(hz, kLowestHz), static_cast<double>(past.size() - 8) * 0.75); }
 
   double process(double x) {
+    past[static_cast<std::size_t>(at)] = static_cast<float>(x);   // even if unused now: a slur may want it
     if (amount > 0) {
-      past[static_cast<std::size_t>(at)] = static_cast<float>(x);
       // The sound and itself half a period ago: the odd harmonics cancel. Smoothed over a sixth of a period, which
       // leaves all of the 2nd harmonic, a third of the 4th and none of the 6th. Less of that.
       const double apart = std::min(period / 12, static_cast<double>(wait)), half = period / 2;
       const double evens = 0.125 * (ago(wait - apart) + ago(wait + apart) + ago(wait - apart + half) + ago(wait + apart + half)) + 0.25 * (ago(wait) + ago(wait + half));
       x = past[index(wait)] - amount * evens;
-      if (++at == static_cast<int>(past.size())) at = 0;
     }
+    if (++at == static_cast<int>(past.size())) at = 0;
     for (Section& s : sections) x = s.run(x);
     if (kind == kBass) x = sizzle[1].run(sizzle[0].run(x));
 
@@ -208,6 +221,7 @@ class Tone {
   int wait = 0, at = 0;
   std::vector<float> past;
   Section sections[3], ring, above[2], hiss[2], sizzle[2];
+  static constexpr double kSlurBegins = 0.5;   // how much of a raised harmonic is there as a slur begins
   static constexpr double kVoiceBegins = 0.05;   // s
   static constexpr int kVoiceEvery = 64;    // samples between looks at the loudness and pitch
   const Voicing* voicing = nullptr;

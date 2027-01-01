@@ -11,9 +11,9 @@ to play. PRs 3 to 9 each end in a round of listening.
 | **2. The clarinet in C++** (done) | Reed, air column and radiation in `src/model/`, without synthkit. All three instruments | Six traces match the research; every note that speaks there speaks here on many random starts; rate, filter length and SIMD are chosen; speed is measured natively and in the browser |
 | **3. First playable clarinet: B♭ and A** (done; the bass came along) | Separate tongued notes with releases. Loudness from breath (CC 2), expression (CC 11), mod wheel or a knob; velocity sets the tonguing. Every note in tune, with scales, A4 and bend. The top notes' starts fixed | It plays in the preview; every note speaks and every note stops. *Listening* |
 | **4. Even across the break** (done) | One smooth set of settings from low register to clarion, replacing two sets that meet at B♭4–B4. A loudness control that does something over its whole travel | No audible step in a chromatic scale at any loudness, beyond a real clarinet's. *Listening* |
-| **5. Tone** (this one; was PR 8, moved up after the owner's A/B listening) | The ring at 3 to 4 kHz, hollower low notes, the bass's upper range | From 1 to 6.5 kHz, no lasting lean against two real clarinets at mf and ff; PR 2–4 checks still pass. *Listening* |
-| **6. Slurs and legato** | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
-| **7. A living note** | Wander, lip bend, optional vibrato (off by default), tongue styles from legato to staccato | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
+| **5. Tone** (done; was PR 8, moved up after the owner's A/B listening) | The ring at 3 to 4 kHz, hollower low notes, the bass's upper range | From 1 to 6.5 kHz, no lasting lean against two real clarinets at mf and ff; PR 2–4 checks still pass. *Listening* |
+| **6. Slurs and legato** (this one) | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
+| **7. Attacks, and a living note** | Attacks judged against real ones. Wander, lip bend, optional vibrato (off by default), tongue styles from legato to staccato | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
 | **8. The bass** | Its own reed, settings, loudness and starts, and its top two notes | All 34 notes speak at every loudness, or the range stops where they do. *Listening* |
 | **9. The high register** | Written C♯6 to G6. Research first, then port. The least certain PR | The new notes speak and slur to their neighbours, or the PR is dropped and the range stays. *Listening* |
 | **10. Room, page, presets** | synthkit's reverb and EQ, final layout, solo and section presets. In Poly each voice is another player, slightly different | Presets pass `--check` |
@@ -76,12 +76,8 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
   holes checked against UNSW's measured B♭ curves.
 
 ### 6. Slurs and legato
-- Run both air columns for 12 ms and mix what comes back. `Tube` has one filter so far, and `Clarinet` one for the holes: both need a second. Don't reset the reed.
-  Each fingering radiates through its own filter.
-- Down over the break the breath dips 90 % for 60 ms. In the research that fixed all 54 cases.
-- Test every pair up to a twelfth (19 semitones), several random seeds, and keep the
-  test for later PRs. The research's one known B♭ miss is G5→C5 at ff.
-- Glide runs the fingers through the notes in between, as on the flute.
+- Done: two air columns for 8 ms while the reed plays on, and each fingering's own sound, loudness and matching with it. See "Learned in PR 6".
+- Legato was already the default mode, with every note tongued; now it slurs. Mono tongues every note.
 
 ### 7. Attacks, and a living note
 - **Attacks** were to come near the end, the owner suggested. Here, because slurs (PR 6) change which notes have one and how breath carries over, and the bass and the
@@ -102,6 +98,8 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
   register hole; try that.
 - Many of its notes vibrate at a second pitch too, at 30 to 45 dB under the note, from its throat notes up and mostly when loud: see "One pitch at a time" in
   "Learned in PR 5". Find its clean line as there, and add it to `onePitch` in `tests/model_test.cpp`.
+- Some soft clarion notes (59, 65 to 68) can be played in two ways at the same breath, one 10 to 15 dB louder. A slur sets off the louder for about 80 ms on 1 or 2 in 100.
+  Then hold the bass to the trill test too, and its top two notes to the slur test.
 - Its low notes take about 0.1 s to build up. No bass's attack has been measured to compare.
 
 ### 9. The high register
@@ -317,6 +315,27 @@ column (bass 16), the research's own suggestion.
 - **Check what the listener hears.** The first two A/B pages used 64 kbit/s MP3, which took 3 to 12 dB off above 12 kHz and often all of it above 14. At 160 it is within 0.5 dB to 20 kHz.
 - **Costs** about a seventh of the B♭'s speed: 38 times real time, from 44.
 
+## Learned in PR 6
+
+- **Every slur lands:** all 4370 on the B♭ and as many on the A, up to 19 semitones at five loudnesses, and all 4560 on the bass but about 60, onto its top two notes. The full test
+  in `tests/model_test.cpp` plays them all and excuses those. The new note is there after about 35 ms (median; 70 for nine in ten), on the bass 55 (120).
+- **The research's recipe alone is too slow.** Its 90 % breath dip over the break left a gap of 50 dB, and soft notes, blown 1 % over what they need, took up to 0.4 s to grow back.
+  The start's ripple at the new pitch cures that, as on the flute, and then a dip of 30 % for 30 ms is enough (50 at ff; the bass 70 to 80).
+- **The dip is needed on leaps down in the low register too,** not only over the break: loud ones onto the lowest note stuck a twelfth too high. So from 5 semitones down.
+- **The ripple must come in gently,** over 10 ms, and be small for steps (7 %, not 20). On the top four notes it swings below the breath, not around it: any higher and they squeak. That also cured two slurs
+  in 4370 that missed the top note, which only the full test found.
+- **Fingers in 8 ms, not 12:** half the dip in level (5 to 10 dB, typically, for a few periods), and sooner there.
+- **Three clicks found on the way,** each from something starting again in mid-swing: the ripple's phase, the delay that thins the even harmonics, and both the ripple and the dip
+  when slurs follow quickly. Single slurs couldn't show the last; trills and glides did. `slurs` in the tests now plays trills and quick runs, too.
+- **Slurs quicker than the fingers** wait for the one under way, 8 ms at most, and only the latest counts. Runs at 2 to 14 ms a note end right.
+- **Glide** runs the fingers through the notes between, bending each up to 0.6 of a semitone.
+- **The hiss on key A4 and A♯4 was still there** after PR 5: a hump of noise 10 to 12 dB over the breath around it, a sixth of an octave wide at 2.8 to 3.2 kHz; C5 and A5 had it too. It was the breath noise in
+  the tube, raised by the ring and the matching. PR 5's check summed the whole band, where the total was no more than the real clarinet's, and passed it. From the break up the tube
+  now has a fiftieth of the players' noise (`kUpperNoise`) and Tone.h's even breath does the rest: the hump is under 2 dB on those notes at any velocity, 4 at most anywhere. `hiss` tests it.
+  The lowest notes have such a hump too, but so has the real clarinet there, as strong.
+- **Not compared with real slurs:** neither recording has any. By ear only.
+- **Costs** nothing while a note is held. A glide plays at 26 times real time on the B♭.
+
 ## Listening log
 
 | Round | The owner heard | What was measured | Change |
@@ -330,3 +349,4 @@ column (bass 16), the research's own suggestion.
 | PR 5, second A/B page | "I don't think we made any progress there." Asked for a spectrum analyzer and an EQ | The page's own compression hid the top; the breath was added in the wrong place | `clarinet-eq.html`: live spectra, EQ, and an automatic match |
 | PR 5, EQ page | "The auto match fixes are pretty much indistinguishable" from the real thing. G♯4: +8.9 dB at 1233 Hz and +21 at 2469. Low notes: "probably noise across a spectrum", and a big difference at 2 to 4 kHz on D3 | Those two are G♯4's 3rd and 6th harmonics. D3's harmonics at 2 to 4 kHz were 4 to 9 dB too strong, and its breath from 0.7 to 3 kHz about 20 dB short | PR 5, third round: the match and the breath built in |
 | PR 5, third round | "Sounds great except for some noise introduced around A4-B4." The attack could use work, maybe nearer the end | A hiss at 3 kHz from the matching, and a second vibration of the reed on A4 and A♯4, older than that | Both mended in PR 5. Attacks: PR 7 |
+| PR 6 | "The slurs sound fine." The noise on A4 and A♯4 is "still there". Not sure what Glide is for | A narrow hump of hiss at 3 kHz, missed by summing too wide a band | Mended in PR 6, with a test. Next: attacks (PR 7) |

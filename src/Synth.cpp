@@ -13,8 +13,9 @@ struct ClarinetSynth;
 
 // One player. There is no kit envelope: the breath and the reed shape the note.
 //
-// Every note is tongued for now (slurs are PR 6 of docs/PLAN.md). A new note
-// starts on a clarinet of its own while the last one rings out, so nothing clicks.
+// A tongued note starts on a clarinet of its own while the last one rings out, so
+// nothing clicks. A slurred one goes on with the same clarinet: the fingers move
+// while the reed plays on. With glide they run through the notes in between.
 struct Player : Voice {
   explicit Player(ClarinetSynth& s) : synth(s) {}
 
@@ -34,7 +35,8 @@ struct Player : Voice {
   int playing = -1;             // which one has the note
   int kind = 0;                 // B flat, A or bass, chosen as the note starts
   int note = 62;                // the fingering: the nearest semitone to the key's pitch
-  bool held = false, waiting = false;
+  int target = 62;              // the key's, while a glide is on its way there
+  bool held = false, waiting = false, slurred = false, gliding = false;
   float velocity = 0;
   float sampleRate = 48000;
 };
@@ -67,13 +69,14 @@ void Player::prepare(const PrepareInfo& info) {
     i.gain = i.fade = 0;
   }
   playing = -1;
-  held = waiting = false;
+  held = waiting = slurred = gliding = false;
 }
 
 // The note begins in render(), where the parameters can be read.
 void Player::start(const NoteOn& n, const StartInfo& s) {
   note = static_cast<int>(std::lround(s.pitch));
   velocity = n.vel;
+  slurred = s.legato && playing >= 0 && instruments[static_cast<std::size_t>(playing)].clarinet.blowing();
   held = waiting = true;
 }
 
@@ -90,15 +93,29 @@ void Player::render(VoiceContext& ctx, Buffer& out) {
   const float knob = ctx.get(synth.dynamics) / 100, bend = 9 * touch * ctx.get(synth.velLoudness) / 100;
   const double loudness = std::pow(std::max(knob, 0.f), std::exp2(-bend));
 
-  if (waiting) kind = ctx.choice(synth.instrument);
+  // With glide the pitch is still on its way from the last note, and the fingers follow it, a semitone at a time.
+  const double pitch = 69 + 12 * std::log2(ctx.pitchHz() / 440);
+  if (waiting) {
+    target = note;
+    gliding = slurred && std::abs(pitch - target) > 0.6;
+    if (gliding) note = static_cast<int>(std::lround(pitch));
+  } else if (gliding && std::abs(pitch - note) > 0.6) {
+    note = static_cast<int>(std::lround(pitch));
+    waiting = slurred = true;
+    gliding = note != target;
+  }
+  if (waiting && !slurred) kind = ctx.choice(synth.instrument);
   const bool playable = clarinet::playable(kind, note);
   // Scales, A4, bend, glide: the tube a little shorter or longer than the
   // fingering's. And the player's own tuning.
   const double asked = 1200 * std::log2(ctx.pitchHz() / clarinet::nominalHz(note));
   const double ratio = playable ? clarinet::ratioFor(kind, note, asked, loudness, ctx.get(synth.steady) / 100) : 1;
 
-  if (waiting) {
-    waiting = false;
+  if (waiting && slurred && playable) {
+    waiting = slurred = false;
+    instruments[static_cast<std::size_t>(playing)].clarinet.slurTo(note, loudness, ratio);
+  } else if (waiting) {
+    waiting = slurred = gliding = false;
     if (playing >= 0) {   // the last note gives way
       auto& last = instruments[static_cast<std::size_t>(playing)];
       last.clarinet.stop(kHandOver);

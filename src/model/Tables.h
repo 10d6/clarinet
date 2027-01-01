@@ -164,9 +164,6 @@ inline constexpr Setting kSettings[kInstruments][2][3] = {   // low register, cl
 // A tongued start: extra breath (a fraction, at pp; none at ff) that fades, and how fast the breath rises.
 inline constexpr double kTongueExtra = 0.3, kTongueFade = 0.03, kTongueRise = 0.004;   // s
 
-// Slurs: how long the fingers take, and going down out of the clarion, how far the breath dips and for how long.
-inline constexpr double kSlurFade = 0.012, kBreakDip = 0.9, kBreakDipTime = 0.06;   // s
-
 // Breath noise: random movement of the slit's area, rms, as a fraction (white noise averaged over 8 samples, times sqrt 8).
 inline constexpr double kBreathNoise = 0.003;
 
