@@ -14,7 +14,7 @@ namespace clarinet {
 
 inline constexpr int kLifeSteps = 2;            // of the tube's, between looks at what `Life` does. With 4, each step of a vibrato rattled key G5
 inline constexpr double kSoftestStep = 3.3;    // octaves of level for each 1 of loudness: 20 dB, as the tables have it
-inline constexpr double kLifeRetunes = 4.6e-5;  // a ratio, 0.08 cents: less than that isn't worth a new filter
+inline constexpr double kLifeRetunes = 1.5e-5;  // a ratio, 0.08 cents: less than that isn't worth a new filter
 
 class Clarinet {
  public:

@@ -125,7 +125,7 @@ void Clarinet::finger(int midi_, double loudness, double ratio) {
 }
 
 void Clarinet::blowNoise(double loudness) {
-  noiseShare = (upper(instrument, midi) ? kUpperNoise : 1) * std::exp2((1 - std::clamp(loudness, 0.0, 1.0)) * kTubeNoiseSoft * 0.1660964);
+  noiseShare = (quietTube(instrument, midi) ? kUpperNoise : 1) * std::exp2((1 - std::clamp(loudness, 0.0, 1.0)) * kTubeNoiseSoft * 0.1660964);
   tube.setNoise(style.noise * noiseShare);
 }
 

@@ -45,7 +45,7 @@ struct Effort { double opening[3], margin[3]; };
 inline constexpr Effort kEffort[kInstruments][2] = {
   {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.14, 0.18}}},
   {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.14, 0.18}}},
-  {{{0.40, 0.44, 1.20}, {0.01, 0.27, 0.36}}, {{0.80, 0.88, 1.40}, {0.01, 0.12, 0.20}}},
+  {{{0.35, 0.60, 1.48}, {0.22, 0.42, 0.50}}, {{0.85, 1.10, 1.48}, {0.20, 0.28, 0.42}}},
 };
 inline constexpr int kBlend = 4;   // semitones to each side of the break over which one set becomes the other
 
@@ -62,12 +62,23 @@ inline bool upper(int instrument, int midi) { return instrument != kBass && midi
 // The tube's share of a player's breath noise by loudness: all at ff, and this many dB less at pp. The
 // rest is Tone.h's, which is as even as a real one's; the tube's has too much at 3 to 5 kHz and above 12.
 inline constexpr double kTubeNoiseSoft = -14;
+inline bool quietTube(int instrument, int midi) { return upper(instrument, midi) || (instrument == kBass && midi >= kBreak[kBass]); }
 inline constexpr double kUpperNoise = 0.04;   // from the break up, of the breath noise in the tube: the ring and Voicing.h would raise it to a narrow hiss at 3 kHz. Tone.h's breath is enough
 inline constexpr double kCleanMargin = 0.03, kCleanSlope = 0.25, kCleanTopSlope = 0.17, kCleanMost = 0.18;
 
-// The bass's top two notes stop if blown harder than this.
-inline constexpr int kBassTop = 69;
-inline constexpr double kBassTopOpening = 1.14, kBassTopMargin = 0.02;   // mm; a fraction
+// The bass's reed shuts only with this much breath, a fraction over the threshold, by the lips' opening. Under it the tone has next to
+// nothing above 1.5 kHz, and as the player crosses it all of that comes at once; so he is always over it, and soft notes are
+// darkened by Voicing.h (docs/PLAN.md, PR 8).
+inline double bassShuts(int midi, double opening) {
+  if (midi >= kBreak[kBass]) return std::max(0.18 + 0.25 * (opening - 0.9), 0.15);
+  return opening < 0.45 ? 0.22 + 1.4 * (opening - 0.35) : std::min(0.36 + 0.3 * (opening - 0.45), 0.44);
+}
+
+// The bass's top three notes need the lips at least this far apart, mm, and stand no more breath than this, a fraction over the
+// threshold. The topmost's threshold isn't in the research's tables: Pa with the lips 1.1 mm apart, and for each mm more.
+inline constexpr int kBassTop = 68;
+inline constexpr double kBassTopOpening[3] = {1.15, 1.38, 1.38}, kBassTopMargin[3] = {0.22, 0.12, 0.14};
+inline constexpr double kBassTopBreath = 5000, kBassTopSlope = 2635;
 
 inline Hold holdAt(int instrument, int midi, double effort) {
   const Effort &low = kEffort[instrument][0], &high = kEffort[instrument][1];
@@ -83,9 +94,12 @@ inline Hold holdAt(int instrument, int midi, double effort) {
     const double slope = midi > kRanges[instrument].highest - kTopNotes ? kCleanTopSlope : kCleanSlope;
     margin = std::min({margin, kCleanMargin + slope * (opening - 0.3), kCleanMost});
   }
+  if (instrument == kBass) margin = std::max(margin, bassShuts(midi, opening));
+  if (instrument == kBass && midi == kBassTop - 1) opening = std::max(opening, 0.9);
   if (instrument == kBass && midi >= kBassTop) {
-    opening = std::max(opening, kBassTopOpening);
-    margin = std::min(margin, kBassTopMargin);
+    opening = std::max(opening, kBassTopOpening[midi - kBassTop]);
+    margin = std::min(margin, kBassTopMargin[midi - kBassTop]);
+    if (midi == kRanges[kBass].highest) return {(kBassTopBreath + kBassTopSlope * (opening - 1.1)) * (1 + margin), opening * 1e-3};
   }
   return {threshold(instrument, midi, opening) * (1 + margin), opening * 1e-3};
 }
@@ -224,11 +238,12 @@ inline constexpr double kHardExtra = 0.12;
 inline constexpr double kSlurFade = 0.012, kSlurFadeDown = 0.016, kSlurMoves = 0.02;   // s
 // Going down over the break the clarion would hold on, so the breath eases for a moment, as players' does. The research
 // needs 90 % for 60 ms, which nearly silences soft notes; with the ripple below this is enough. More at full loudness.
-inline constexpr double kBreakDip[kInstruments] = {0.25, 0.25, 0.7}, kBreakDipLoud[kInstruments] = {0.4, 0.4, 0.8}, kBreakDipTime = 0.03;   // a fraction; s
+inline constexpr double kBreakDip[kInstruments] = {0.25, 0.25, 0.25}, kBreakDipLoud[kInstruments] = {0.4, 0.4, 0.4}, kBreakDipTime = 0.03;   // a fraction; s
+inline constexpr double kBassLeapDip = 0.85;   // a leap down an octave or more on the bass, unless soft, or 1 in 300 sticks an octave and a half too high
 inline constexpr int kDipLeap = 5;   // semitones down, in either register: the same thing happens on leaps
 // The breath swings at the new pitch for a while, as at a start. Without it soft notes, blown barely over what they
 // need, take up to 0.4 s to grow. It comes in over `kSlurNudgeRise`: any faster is heard as a click.
-inline constexpr double kSlurNudge[kInstruments] = {0.2, 0.2, 0.2}, kSlurNudgePeriods = 40, kSlurNudgeRise = 0.02;   // s
+inline constexpr double kSlurNudge[kInstruments] = {0.2, 0.2, 0.15}, kSlurNudgePeriods = 40, kSlurNudgeRise = 0.02;   // s
 inline constexpr double kSlurSmallNudge = 0.12;   // up to a fourth: more rattled the A's reed on its first clarion note
 inline constexpr double kSlurStepNudge = 0.07;   // a step needs less, and in trills, runs and glides it never stops and would make them bright
 // Loud, the clarion is blown nearly as hard as it stays clean. Landing there the reed rattles for 0.1 s, 15 dB under the note, so
@@ -257,7 +272,7 @@ class Note {
     extra = hard * kHardExtra * (1 - std::clamp(loudness, 0.0, 1.0));
     nudge = kNudge[instrument].depth;
     if (instrument == kBass && midi < kBreak[kBass]) nudge = kBassLowNudge;
-    if (instrument == kBass && midi >= kBassTop - 1) nudge = kBassTopNudge;
+    if (instrument == kBass && midi >= kBassTop) nudge = kBassTopNudge;
     nudgeTime = std::min(kNudge[instrument].periods / nominalHz(midi), kNudge[instrument].longest);
   }
 
@@ -277,9 +292,11 @@ class Note {
     now.sound = goal.sound;
     if (down && dip >= 1) dip = 0;   // one still going goes on: starting again, here and below, would be a jump
     swings = kSlurNudge[instrument];
-    if (instrument == kBass && midi >= kBassTop - 1) swings = kBassTopNudge;
+    if (instrument == kBass && midi >= kBassTop) swings = kBassTopNudge;
     if (dip <= 0) eases = kBreakDip[instrument] + (kBreakDipLoud[instrument] - kBreakDip[instrument]) * loud;
-    if (leap <= 5) swings = std::min(swings, leap <= 2 ? kSlurStepNudge : kSlurSmallNudge);
+    if (dip <= 0 && instrument == kBass && leap >= 12) eases += (kBassLeapDip - eases) * std::clamp(5 * loudness - 1, 0.0, 1.0);
+    const bool topmost = instrument == kBass && midi == kRanges[kBass].highest;   // it needs all of it, or a quick run can miss it
+    if (leap <= 5 && !topmost) swings = std::min(swings, leap <= 2 ? kSlurStepNudge : kSlurSmallNudge);
     swung = swingNow;
     eased = instrument != kBass && columnOf(instrument, midi).clarion ? kLandEase * loud : 0;
     landed = 0;
