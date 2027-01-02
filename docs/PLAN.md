@@ -14,8 +14,8 @@ to play. PRs 3 to 9 each end in a round of listening.
 | **5. Tone** (done; was PR 8, moved up after the owner's A/B listening) | The ring at 3 to 4 kHz, hollower low notes, the bass's upper range | From 1 to 6.5 kHz, no lasting lean against two real clarinets at mf and ff; PR 2–4 checks still pass. *Listening* |
 | **6. Slurs and legato** (done) | Crossfade air columns while the reed plays on; the breath dip going down over the break; glide. Legato becomes the default mode | Every slur up to a twelfth lands, at every loudness. *Listening* |
 | **7. Attacks** (done) | Breath from the moment the player blows, and no tick before slow notes. A Breath knob | Starts match recorded ones in every band, before the tone as well as in it. *Listening* |
-| **7b. A living note** (this one) | Wander, and an optional vibrato (off by default) | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
-| **8. The bass** | Its own reed, settings, loudness and starts, and its top two notes | All 34 notes speak at every loudness, or the range stops where they do. *Listening* |
+| **7b. A living note** (done) | Wander, and an optional vibrato (off by default) | Held notes don't sound frozen; ±2 semitones of bend stay in tune on every note. *Listening* |
+| **8. The bass** (this one) | Its own reed, settings, loudness and starts, and its top two notes | All 34 notes speak at every loudness, or the range stops where they do. *Listening* |
 | **9. The high register** | Written C♯6 to G6. Research first, then port. The least certain PR | The new notes speak and slur to their neighbours, or the PR is dropped and the range stays. *Listening* |
 | **10. Room, page, presets** | synthkit's reverb and EQ, final layout, solo and section presets. In Poly each voice is another player, slightly different | Presets pass `--check` |
 | **11. Performance and v0.1.0** | Worst case in the browser, the voice limit, Ableton Live 11 | Tagged release |
@@ -88,17 +88,9 @@ key you play is the pitch you hear: B♭ D3–B♭5, A C♯3–A5, bass D♭2–
 - Not done: tongue styles. Players' releases are about 44 ms for portato, 82 to 152 for staccato; Attack and Release already reach those.
 
 ### 8. The bass
+- Done; see "Learned in PR 8". The reed's damping and closing, and the air column's weaker echo, should go back to instrument-research.
+- Left over: the topmost note (key A♯4) bent up by 2 semitones is rough, 23 dB under the note.
 - Twice the filter length: about 1.5 times the cost of the B♭.
-- Its loudness range came with PR 4: 18 dB, evenly spread. In the clarion the reed itself gives only half of that;
-  the rest is turned down.
-- B5 and C6 speak since PR 3, but are blown the same at every loudness, so only their level changes, not their tone.
-  Hard-tongued they start with a spike, and sometimes find their pitch only after a third of a second. C6 drops out when bent down 2 semitones (`tests/model_test.cpp` lets it, for now). Real basses have a second
-  register hole; try that.
-- Many of its notes vibrate at a second pitch too, at 30 to 45 dB under the note, from its throat notes up and mostly when loud: see "One pitch at a time" in
-  "Learned in PR 5". Find its clean line as there, and add it to `onePitch` in `tests/model_test.cpp`.
-- Some soft clarion notes (59, 65 to 68) can be played in two ways at the same breath, one 10 to 15 dB louder. A slur sets off the louder for about 80 ms on 1 or 2 in 100.
-  Then hold the bass to the trill test too, and its top two notes to the slur test.
-- Its low notes take about 0.1 s to build up. No bass's attack has been measured to compare.
 
 ### 9. The high register
 - The model stops at written C6. Real players go on to G6 and beyond, and Iowa's B♭
@@ -381,6 +373,24 @@ column (bass 16), the research's own suggestion.
 - **Slurs take 7 to 10 ms longer to land** (45 ms, median). Ticks over 8 dB: 9 % of slurs on the B♭ and 13 on the A before, 1 % now; the rest are mostly down to the lowest two notes. `tick` in the tests.
   The bass's are another matter, 5 % still: its second way to vibrate (PR 8).
 
+## Learned in PR 8
+
+- **The bass's reed rang by itself whenever it shut,** on nearly every note but the softest: tones at 1.5 to 2.8 kHz, near its own resonance, that don't belong to the note, 30 to 45 dB under it in the clarion.
+- **Two ways to play were the same thing.** In the clarion the reed either didn't shut, and was quiet and nearly a sine, or shut, and was 10 to 15 dB louder and rough. The soft notes that could jump between two
+  levels lay on the border.
+- **Staying under the line is not enough.** With less breath every note was clean at once, but so dull that one harmonic in ten was 16 dB short at mf, after the matching had raised what it could. A bass's reed has to shut.
+- **The cure is in the reed and the column** (`REED` and `ABSORBS` in `tools/tables.py`): damping of 1, not 0.35, as from a lip; closing over 0.2 of the lips' opening, not 0.3; and an echo
+  weaker above 1 kHz (-2 dB there, -5 at 1.3 kHz, -16 at 2), which real tone holes, bends and pads would also swallow. Then the reed shuts and stays regular at any breath, bright, and the level rises without a jump.
+  The research chose its damping by scan, for harmonics 1 to 6 only, and didn't look between them.
+- **How clean is clean enough:** a real bass has 28 to 40 dB less between its harmonics than in them, nearly all breath. The model's strays are now 40 to 50 dB under, so its own breath covers them.
+- **The top two notes speak,** softly and loudly, tongued any way, slurred to, and bent. They have a narrow range of breath of their own (`kBassTopOpening`, `kBassTopMargin`), and the reed hardly changes their level, so most of their dynamics are gain.
+  No second register hole was needed.
+- **Slurs take the B♭'s small dip of breath,** 25 to 40 %, not 70 to 80, and land sooner: 48 ms (median), from 58. None is missed, onto the top two notes either. Ticks: 1 % of slurs, from 5.
+- **Breath was 6 to 9 dB short at 0.7 to 3 kHz,** where a bass's is strongest. Now within 3 dB or so at mf and ff. Softer than recorded at pp, as on the B♭, by the owner's ear.
+- **Starts were measured for the first time.** Low notes at mf take 139 ms from 10 to 90 %, the model's 135. At ff real ones swell for longer (150 to 400 ms) than the model (80 to 110): how that player played, probably.
+- **Tests:** the bass has lost its exemptions for its top notes, and is held to the tests of stray tones, trills and ticks. Its limits are its own: strays 32 dB under, trills 7 dB (the B♭'s is 6), ringing 1.2 s.
+  Reference notes under 70 dB are skipped: they lie on their threshold, and don't repeat.
+
 ## Listening log
 
 | Round | The owner heard | What was measured | Change |
@@ -400,3 +410,4 @@ column (bass 16), the research's own suggestion.
 | PR 7, second round | Merged. Left from the round before: "the flatness of the sustain" | Real held notes move by 0.2 to 0.4 dB and about a cent, their upper harmonics by 1 to 5 dB; the model's hardly at all | PR 7b: Wander, and a vibrato to turn on |
 | PR 7b | "Sounding pretty live now." The vibrato is too extreme at the far end, its realistic values "squeezed into a small range on the knob". Is it driven by the model and player technique? | The knob ran evenly to ±40 cents. Only the swell goes through the reed, not the pitch | Now to ±20 cents, finer at the bottom |
 | PR 7b, second round | Lip changes can wait. "The only issue I'm noticing is some clicks in legato mode" | Ticks above 5 kHz in about one slur in ten as the fingers move, and rattles on loud landings above the break | Fingers ease in and out; the player lands softer |
+| PR 7c | Merged without comment: "On to the bass" | The bass's reed rang beside nearly every note, and its top two notes were a makeshift | PR 8 |

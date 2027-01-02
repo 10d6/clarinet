@@ -227,11 +227,11 @@ inline constexpr double kHardExtra = 0.12;
 inline constexpr double kSlurFade = 0.012, kSlurFadeDown = 0.016, kSlurMoves = 0.02;   // s
 // Going down over the break the clarion would hold on, so the breath eases for a moment, as players' does. The research
 // needs 90 % for 60 ms, which nearly silences soft notes; with the ripple below this is enough. More at full loudness.
-inline constexpr double kBreakDip[kInstruments] = {0.25, 0.25, 0.7}, kBreakDipLoud[kInstruments] = {0.4, 0.4, 0.8}, kBreakDipTime = 0.03;   // a fraction; s
+inline constexpr double kBreakDip[kInstruments] = {0.25, 0.25, 0.25}, kBreakDipLoud[kInstruments] = {0.4, 0.4, 0.4}, kBreakDipTime = 0.03;   // a fraction; s
 inline constexpr int kDipLeap = 5;   // semitones down, in either register: the same thing happens on leaps
 // The breath swings at the new pitch for a while, as at a start. Without it soft notes, blown barely over what they
 // need, take up to 0.4 s to grow. It comes in over `kSlurNudgeRise`: any faster is heard as a click.
-inline constexpr double kSlurNudge[kInstruments] = {0.2, 0.2, 0.2}, kSlurNudgePeriods = 40, kSlurNudgeRise = 0.02;   // s
+inline constexpr double kSlurNudge[kInstruments] = {0.2, 0.2, 0.15}, kSlurNudgePeriods = 40, kSlurNudgeRise = 0.02;   // s
 inline constexpr double kSlurSmallNudge = 0.12;   // up to a fourth: more rattled the A's reed on its first clarion note
 inline constexpr double kSlurStepNudge = 0.07;   // a step needs less, and in trills, runs and glides it never stops and would make them bright
 // Loud, the clarion is blown nearly as hard as it stays clean. Landing there the reed rattles for 0.1 s, 15 dB under the note, so
@@ -282,7 +282,8 @@ class Note {
     swings = kSlurNudge[instrument];
     if (instrument == kBass && midi >= kBassTop) swings = kBassTopNudge;
     if (dip <= 0) eases = kBreakDip[instrument] + (kBreakDipLoud[instrument] - kBreakDip[instrument]) * loud;
-    if (leap <= 5) swings = std::min(swings, leap <= 2 ? kSlurStepNudge : kSlurSmallNudge);
+    const bool topmost = instrument == kBass && midi == kRanges[kBass].highest;   // it needs all of it, or a quick run can miss it
+    if (leap <= 5 && !topmost) swings = std::min(swings, leap <= 2 ? kSlurStepNudge : kSlurSmallNudge);
     swung = swingNow;
     eased = instrument != kBass && columnOf(instrument, midi).clarion ? kLandEase * loud : 0;
     landed = 0;

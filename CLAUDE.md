@@ -31,6 +31,7 @@ to achieve, and what is already known. Update it in every PR.
   10d6/instrument-research (private, so CI can't run it):
   `pip install numba scipy soundfile`, then `python3 tools/tables.py ../instrument-research`
   (about 6 minutes); `--check` compares instead of writing.
+- The bass's reed and air column differ from the research's on purpose: `REED` and `ABSORBS` in `tools/tables.py` (docs/PLAN.md, PR 8).
 - The research names notes as **written** for the player. This repo uses the MIDI note
   that **sounds**: 2 semitones lower on the B♭, 3 on the A, 14 on the bass.
 - The physics, the listening log and what was tried and dropped are in that

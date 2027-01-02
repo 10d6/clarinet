@@ -58,8 +58,8 @@ inline constexpr double kSquared[kInstruments] = {0.045, 0.045, 0.018}, kCubed[k
 // Breath noise. The tube's own is 20 to 40 dB short below 2 kHz, where the real clarinet's is even
 // from 200 Hz up to `corner`, and `above` times that further up. Level against the note's once it is there, at mf. The
 // second level is for the clarion.
-struct Breath { double level, clarion, corner, above; };
-inline constexpr Breath kBreath[kInstruments] = {{0.028, 0.0135, 4000, 0.4}, {0.028, 0.0135, 4000, 0.4}, {0.040, 0.040, 4000, 0.3}};
+struct Breath { double level, clarion, corner, above, from; };   // from: Hz, below which there is less. A bass's is strongest from 0.7 to 3 kHz
+inline constexpr Breath kBreath[kInstruments] = {{0.028, 0.0135, 4000, 0.4, 200}, {0.028, 0.0135, 4000, 0.4, 200}, {0.074, 0.074, 4000, 0.24, 600}};
 // How much more or less than that, in dB, at ff and at pp. Recorded, it gains 3 to 6 dB on the note from mf to ff. From mf to
 // pp it keeps its place, as far as the room's hiss lets one tell; but so much was too much to the owner's ear.
 inline constexpr double kBreathLoud = 4, kBreathSoft = -12;
@@ -140,7 +140,7 @@ class Tone {
     wait = amount > 0 ? static_cast<int>(std::ceil(period / 12 * 1.13)) : 0;
     ring = pass(kRing[instrument][1].hz, 0.8, kBand);
     for (int i = 0; i < 2; ++i) above[i] = pass(4600, i ? 1.31 : 0.54, kHigh);   // together, a 4th-order Butterworth
-    hiss[0] = pass(200, 0.7, kHigh);
+    hiss[0] = pass(kBreath[instrument].from, 0.7, kHigh);
     hiss[1] = pass(kBreath[instrument].corner, 0.6, kLow);
     for (int i = 0; i < 2; ++i) sizzle[i] = pass(kSizzleHz, i ? 1.31 : 0.54, kLow);
     voicing = voiced ? &kVoicing[instrument][midi - kRanges[instrument].lowest] : nullptr;
