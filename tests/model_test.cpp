@@ -642,6 +642,36 @@ static void slurs(double rate, int step) {
   }
 }
 
+// Between the dynamics: what a note has above 1.5 kHz must come little by little as it is played louder, not all at once where the
+// reed starts to shut. Until then only breath is heard there. The bass's came by 30 to 40 dB in a tenth of the range (PR 8).
+static void between(double rate, int step) {
+  Clarinet c;
+  c.prepare(rate);
+  std::vector<float> x(static_cast<std::size_t>(1.2 * rate));
+  const double a = 1 - std::exp(-2 * kPi * 1500 / rate);
+  double most = 0;
+  std::string worst;
+  for (int midi = kRanges[kBass].lowest; midi <= kRanges[kBass].highest; midi += step) {
+    double last = 0;
+    for (int i = 0; i <= 10; ++i) {
+      c.start(kBass, midi, i / 10.0, 1, {1, 0}, 3);
+      c.render(x.data(), static_cast<int>(x.size()));
+      double low[4] = {}, high = 0, all = 0;
+      for (std::size_t n = 0; n < x.size(); ++n) {
+        double y = x[n];
+        if (n > x.size() / 2) all += y * y;
+        for (double& s : low) { s += (y - s) * a; y -= s; }
+        if (n > x.size() / 2) high += y * y;
+      }
+      const double db = 10 * std::log10(high / all + 1e-20);
+      if (i && std::abs(db - last) > most) { most = std::abs(db - last); worst = name(kBass, midi, i / 10.0); }
+      last = db;
+    }
+  }
+  std::printf("bass between dynamics: the top moves by %.1f dB at most for a tenth of the range (%s)\n", most, worst.c_str());
+  check(most < 9, "bass: its tone comes little by little");
+}
+
 int main(int argc, char** argv) {
   const std::string root = argc > 1 ? argv[1] : ".", what = argc > 2 ? argv[2] : "";
   const bool all = what == "all";
@@ -654,6 +684,7 @@ int main(int argc, char** argv) {
   ticks(48000);
   onePitch(48000, all ? 1 : 4);
   hiss(48000);
+  between(48000, all ? 1 : 3);
   living(48000, all ? 1 : 3);
   slurs(48000, all ? 1 : 11);
   swellsAndEnds(48000, all ? 1 : 3);

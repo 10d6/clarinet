@@ -45,7 +45,7 @@ struct Effort { double opening[3], margin[3]; };
 inline constexpr Effort kEffort[kInstruments][2] = {
   {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.14, 0.18}}},
   {{{0.30, 0.30, 1.05}, {0.01, 0.20, 0.25}}, {{0.30, 0.60, 1.05}, {0.01, 0.14, 0.18}}},
-  {{{0.40, 0.60, 1.48}, {0.01, 0.36, 0.48}}, {{0.90, 1.10, 1.48}, {0.07, 0.24, 0.42}}},
+  {{{0.35, 0.60, 1.48}, {0.22, 0.42, 0.50}}, {{0.85, 1.10, 1.48}, {0.20, 0.28, 0.42}}},
 };
 inline constexpr int kBlend = 4;   // semitones to each side of the break over which one set becomes the other
 
@@ -62,8 +62,17 @@ inline bool upper(int instrument, int midi) { return instrument != kBass && midi
 // The tube's share of a player's breath noise by loudness: all at ff, and this many dB less at pp. The
 // rest is Tone.h's, which is as even as a real one's; the tube's has too much at 3 to 5 kHz and above 12.
 inline constexpr double kTubeNoiseSoft = -14;
+inline bool quietTube(int instrument, int midi) { return upper(instrument, midi) || (instrument == kBass && midi >= kBreak[kBass]); }
 inline constexpr double kUpperNoise = 0.04;   // from the break up, of the breath noise in the tube: the ring and Voicing.h would raise it to a narrow hiss at 3 kHz. Tone.h's breath is enough
 inline constexpr double kCleanMargin = 0.03, kCleanSlope = 0.25, kCleanTopSlope = 0.17, kCleanMost = 0.18;
+
+// The bass's reed shuts only with this much breath, a fraction over the threshold, by the lips' opening. Under it the tone has next to
+// nothing above 1.5 kHz, and as the player crosses it all of that comes at once; so he is always over it, and soft notes are
+// darkened by Voicing.h (docs/PLAN.md, PR 8).
+inline double bassShuts(int midi, double opening) {
+  if (midi >= kBreak[kBass]) return std::max(0.18 + 0.25 * (opening - 0.9), 0.15);
+  return opening < 0.45 ? 0.22 + 1.4 * (opening - 0.35) : std::min(0.36 + 0.3 * (opening - 0.45), 0.44);
+}
 
 // The bass's top three notes need the lips at least this far apart, mm, and stand no more breath than this, a fraction over the
 // threshold. The topmost's threshold isn't in the research's tables: Pa with the lips 1.1 mm apart, and for each mm more.
@@ -85,6 +94,8 @@ inline Hold holdAt(int instrument, int midi, double effort) {
     const double slope = midi > kRanges[instrument].highest - kTopNotes ? kCleanTopSlope : kCleanSlope;
     margin = std::min({margin, kCleanMargin + slope * (opening - 0.3), kCleanMost});
   }
+  if (instrument == kBass) margin = std::max(margin, bassShuts(midi, opening));
+  if (instrument == kBass && midi == kBassTop - 1) opening = std::max(opening, 0.9);
   if (instrument == kBass && midi >= kBassTop) {
     opening = std::max(opening, kBassTopOpening[midi - kBassTop]);
     margin = std::min(margin, kBassTopMargin[midi - kBassTop]);

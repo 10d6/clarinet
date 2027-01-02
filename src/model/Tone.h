@@ -59,7 +59,7 @@ inline constexpr double kSquared[kInstruments] = {0.045, 0.045, 0.018}, kCubed[k
 // from 200 Hz up to `corner`, and `above` times that further up. Level against the note's once it is there, at mf. The
 // second level is for the clarion.
 struct Breath { double level, clarion, corner, above, from; };   // from: Hz, below which there is less. A bass's is strongest from 0.7 to 3 kHz
-inline constexpr Breath kBreath[kInstruments] = {{0.028, 0.0135, 4000, 0.4, 200}, {0.028, 0.0135, 4000, 0.4, 200}, {0.074, 0.074, 4000, 0.24, 600}};
+inline constexpr Breath kBreath[kInstruments] = {{0.028, 0.0135, 4000, 0.4, 200}, {0.028, 0.0135, 4000, 0.4, 200}, {0.074, 0.045, 4000, 0.24, 600}};
 // How much more or less than that, in dB, at ff and at pp. Recorded, it gains 3 to 6 dB on the note from mf to ff. From mf to
 // pp it keeps its place, as far as the room's hiss lets one tell; but so much was too much to the owner's ear.
 inline constexpr double kBreathLoud = 4, kBreathSoft = -12;
@@ -260,7 +260,8 @@ class Tone {
       if (tuneBell(i)) active[used++] = i;
   }
   void breathe() {
-    louder = std::pow(10, (loud > 0.5 ? kBreathLoud * (2 * loud - 1) : kBreathSoft * (1 - 2 * loud)) / 20);
+    // The bass's clarion gains none from mf to ff, recorded.
+    louder = std::pow(10, (loud > 0.5 ? (kind == kBass && breath == kBreath[kBass].clarion ? 0 : kBreathLoud) * (2 * loud - 1) : kBreathSoft * (1 - 2 * loud)) / 20);
     // The B flat's four lowest notes have 8 dB less of the breath's top, except when loud.
     above4k = kBreath[kind].above * (lowest4 ? 0.4 + 0.6 * std::max(2 * loud - 1, 0.0) : 1);
   }

@@ -385,9 +385,13 @@ column (bass 16), the research's own suggestion.
 - **How clean is clean enough:** a real bass has 28 to 40 dB less between its harmonics than in them, nearly all breath. The model's strays are now 40 to 50 dB under, so its own breath covers them.
 - **The top two notes speak,** softly and loudly, tongued any way, slurred to, and bent. They have a narrow range of breath of their own (`kBassTopOpening`, `kBassTopMargin`), and the reed hardly changes their level, so most of their dynamics are gain.
   No second register hole was needed.
-- **Slurs take the B♭'s small dip of breath,** 25 to 40 %, not 70 to 80, and land sooner: 48 ms (median), from 58. None is missed, onto the top two notes either. Ticks: 1 % of slurs, from 5.
+- **Slurs take the B♭'s small dip of breath,** 25 to 40 %, not 70 to 80, and take 58 ms to land (median), as before. None is missed, onto the top two notes either.
   Leaps down of an octave or more need 85 % still, unless soft: 1 in 300 stuck too high without. The full test plays each slur at one moment only and caught one of them; twelve moments each showed the rest.
-- **Breath was 6 to 9 dB short at 0.7 to 3 kHz,** where a bass's is strongest. Now within 3 dB or so at mf and ff. Softer than recorded at pp, as on the B♭, by the owner's ear.
+- **Breath** is strongest at 0.7 to 3 kHz on a real bass. The low register has about as much as recorded at mf and ff. From key A3 up it has less: that much was too much to the owner's ear, and much of what is recorded is noise.
+- **Match between the dynamics too, not only at pp, mf and ff.** At first the softer notes were under the breath at which the reed shuts, and had nearly nothing above 1.5 kHz. As a note got louder all of it came within a tenth of
+  the range (by 20 to 40 dB): at 0.35 on low notes, and only at mf from key A3 up. Below that, breath was all one heard there. Now the reed shuts at any loudness (`bassShuts`), and `Voicing.h` darkens the soft notes, by up to 40 dB.
+  At mf the tone is 23 to 31 dB over the breath at 1.5 to 6 kHz from key A3 up; recorded, 14 to 28. `between` in the tests. Slurs gained as well: no ticks over 8 dB in the quick test, and trills within 0.5 dB.
+- **The B♭ and A have a milder gap of this kind** on their low notes, below a loudness of about 0.25. Left as it is.
 - **Don't run the matching on the B♭ and A again for nothing.** It chases its own small errors: twice as many of their slurs ticked. Their tables are the ones from PR 7.
 - **Starts were measured for the first time.** Low notes at mf take 139 ms from 10 to 90 %, the model's 135. At ff real ones swell for longer (150 to 400 ms) than the model (80 to 110): how that player played, probably.
 - **A faint crackle on soft low notes,** there since PR 7b on all three: the harmonics' drift moved their filters in small steps, and under a strong fundamental each step is a click, 43 dB under the note. They now glide from one to the next,
@@ -416,3 +420,4 @@ column (bass 16), the research's own suggestion.
 | PR 7b | "Sounding pretty live now." The vibrato is too extreme at the far end, its realistic values "squeezed into a small range on the knob". Is it driven by the model and player technique? | The knob ran evenly to ±40 cents. Only the swell goes through the reed, not the pitch | Now to ±20 cents, finer at the bottom |
 | PR 7b, second round | Lip changes can wait. "The only issue I'm noticing is some clicks in legato mode" | Ticks above 5 kHz in about one slur in ten as the fingers move, and rattles on loud landings above the break | Fingers ease in and out; the player lands softer |
 | PR 7c | Merged without comment: "On to the bass" | The bass's reed rang beside nearly every note, and its top two notes were a makeshift | PR 8 |
+| PR 8 | Above A3 "too much breath noise and not enough tone in the mediums and louds. Playing between those dynamics is pretty dicey and sometimes noise dominates" | Between pp and mf the reed didn't shut, and the tone's top was missing until it came all at once. Tone had been matched at pp, mf and ff only | The reed shuts at any loudness; less breath from A3 up |
