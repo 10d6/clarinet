@@ -194,6 +194,9 @@ class Tone {
 
     if (++count >= kVoiceEvery) {
       count = 0;
+      for (int i = 0; i < movings; ++i) voices[moving[i]].become(goals[moving[i]]);
+      movings = 0;
+      gentle = true;
       loud += (loudGoal - loud) * glide;
       for (int band = 0; band < 2; ++band) {
         double db = 0;
@@ -215,7 +218,9 @@ class Tone {
         breathe();
       }
       if (begun < 1 || voicedBegun < 1 || std::abs(loud - voicedLoud) > (wander > 0 ? 0.03 : 0.004) || std::abs(pitch / voicedPitch - 1) > 0.0005) voice();
+      gentle = false;
     }
+    for (int i = 0; i < movings; ++i) voices[moving[i]].go(steps[moving[i]]);
     for (int i = 0; i < used; ++i) x = voices[active[i]].run(x);
 
     blowing += (blown - blowing) * soon;
@@ -232,6 +237,8 @@ class Tone {
   static constexpr double kLowestHz = 30;
   struct Section {
     double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+    void become(const Section& s) { b0 = s.b0; b1 = s.b1; b2 = s.b2; a1 = s.a1; a2 = s.a2; }
+    void go(const Section& by) { b0 += by.b0; b1 += by.b1; b2 += by.b2; a1 += by.a1; a2 += by.a2; }
     double run(double x) {
       double y = b0 * x + z1;
       if (std::abs(y) < 1e-15) y = 0;
@@ -248,6 +255,7 @@ class Tone {
     breathe();
     used = 0;
     if (!voicing) return;
+    movings = 0;
     for (int i = 0; i < bands; ++i)
       if (tuneBell(i)) active[used++] = i;
   }
@@ -268,8 +276,18 @@ class Tone {
     if (wanders) db += wander * drifting[i] * drifts[i].value();
     if (f > 0.45 * rate || (!wanders && std::abs(voicing->gain[0][i]) < 0.3 && std::abs(voicing->gain[1][i]) < 0.3 && std::abs(voicing->gain[2][i]) < 0.3)) return false;
     const double a = std::exp2(db * 0.0830482), w = 2 * kPi * f / rate, c = std::cos(w), s = std::sin(w) / (2 * (harmonic ? 1.2 * (i + 1) : 6.5)), a0 = 1 / (1 + s / a);
-    Section& t = voices[i];
+    Section& t = goals[i];
     t.b0 = (1 + s * a) * a0; t.b1 = t.a1 = -2 * c * a0; t.b2 = (1 - s * a) * a0; t.a2 = (1 - s / a) * a0;
+    // While the note sounds it goes there in small steps: at once is a click, under a strong fundamental.
+    if (gentle) {
+      const Section& v = voices[i];
+      constexpr double part = 1.0 / kVoiceEvery;
+      steps[i].b0 = (t.b0 - v.b0) * part; steps[i].b1 = (t.b1 - v.b1) * part; steps[i].b2 = (t.b2 - v.b2) * part;
+      steps[i].a1 = (t.a1 - v.a1) * part; steps[i].a2 = (t.a2 - v.a2) * part;
+      moving[movings++] = i;
+    } else {
+      voices[i].become(t);
+    }
     return true;
   }
   enum Kind { kLow, kBand, kHigh };
@@ -295,14 +313,16 @@ class Tone {
   Section sections[3], ring, above[2], hiss[2], sizzle[2];
   static constexpr double kSlurBegins = 0;   // how much of a raised harmonic is there as a slur begins
   static constexpr double kVoiceBegins = 0.05;   // s
+  static constexpr int kWanderBands = 4;    // looked at each time
   static constexpr int kVoiceEvery = 64;    // samples between looks at the loudness and pitch
   const Voicing* voicing = nullptr;
-  Section voices[kVoiceBands];
+  Section voices[kVoiceBands], goals[kVoiceBands], steps[kVoiceBands];   // now; where to; by how much a sample
+  int moving[kVoiceBands + kWanderBands] = {}, movings = 0;
+  bool gentle = false;
   double places[kVoiceBands] = {}, own = 440, pitch = 440, loud = 0.5, loudGoal = 0.5, voicedLoud = 0.5, voicedPitch = 440, glide = 0.1, breath = 0, above4k = 0.4;
   double begun = 1, voicedBegun = 1, begin = 0.03;   // 0 to 1 as a note begins
   double wander = 0, drifting[kVoiceBands] = {};
   Drift drifts[kVoiceBands];
-  static constexpr int kWanderBands = 4;    // looked at each time
   int turn = 0;
   int active[kVoiceBands] = {}, bands = 0, used = 0, count = 0;
   double flutter[2][2] = {}, flutterBy[2] = {}, fluttering[2] = {1, 1}, flutterGoal[2] = {1, 1};   // below the corner and above it

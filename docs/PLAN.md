@@ -388,6 +388,8 @@ column (bass 16), the research's own suggestion.
 - **Slurs take the B♭'s small dip of breath,** 25 to 40 %, not 70 to 80, and land sooner: 48 ms (median), from 58. None is missed, onto the top two notes either. Ticks: 1 % of slurs, from 5.
 - **Breath was 6 to 9 dB short at 0.7 to 3 kHz,** where a bass's is strongest. Now within 3 dB or so at mf and ff. Softer than recorded at pp, as on the B♭, by the owner's ear.
 - **Starts were measured for the first time.** Low notes at mf take 139 ms from 10 to 90 %, the model's 135. At ff real ones swell for longer (150 to 400 ms) than the model (80 to 110): how that player played, probably.
+- **A faint crackle on soft low notes,** there since PR 7b on all three: the harmonics' drift moved their filters in small steps, and under a strong fundamental each step is a click, 43 dB under the note. They now glide from one to the next.
+  The test found it on key G2 at pp: jumps of 11 dB above 5 kHz at Wander 200 %, now 1.
 - **Tests:** the bass has lost its exemptions for its top notes, and is held to the tests of stray tones, trills and ticks. Its limits are its own: strays 32 dB under, trills 7 dB (the B♭'s is 6), ringing 1.2 s.
   Reference notes under 70 dB are skipped: they lie on their threshold, and don't repeat.
 
