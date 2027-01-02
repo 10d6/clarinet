@@ -228,6 +228,7 @@ inline constexpr double kSlurFade = 0.012, kSlurFadeDown = 0.016, kSlurMoves = 0
 // Going down over the break the clarion would hold on, so the breath eases for a moment, as players' does. The research
 // needs 90 % for 60 ms, which nearly silences soft notes; with the ripple below this is enough. More at full loudness.
 inline constexpr double kBreakDip[kInstruments] = {0.25, 0.25, 0.25}, kBreakDipLoud[kInstruments] = {0.4, 0.4, 0.4}, kBreakDipTime = 0.03;   // a fraction; s
+inline constexpr double kBassLeapDip = 0.85;   // a leap down an octave or more on the bass, unless soft, or 1 in 300 sticks an octave and a half too high
 inline constexpr int kDipLeap = 5;   // semitones down, in either register: the same thing happens on leaps
 // The breath swings at the new pitch for a while, as at a start. Without it soft notes, blown barely over what they
 // need, take up to 0.4 s to grow. It comes in over `kSlurNudgeRise`: any faster is heard as a click.
@@ -282,6 +283,7 @@ class Note {
     swings = kSlurNudge[instrument];
     if (instrument == kBass && midi >= kBassTop) swings = kBassTopNudge;
     if (dip <= 0) eases = kBreakDip[instrument] + (kBreakDipLoud[instrument] - kBreakDip[instrument]) * loud;
+    if (dip <= 0 && instrument == kBass && leap >= 12) eases += (kBassLeapDip - eases) * std::clamp(5 * loudness - 1, 0.0, 1.0);
     const bool topmost = instrument == kBass && midi == kRanges[kBass].highest;   // it needs all of it, or a quick run can miss it
     if (leap <= 5 && !topmost) swings = std::min(swings, leap <= 2 ? kSlurStepNudge : kSlurSmallNudge);
     swung = swingNow;

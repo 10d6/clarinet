@@ -386,9 +386,12 @@ column (bass 16), the research's own suggestion.
 - **The top two notes speak,** softly and loudly, tongued any way, slurred to, and bent. They have a narrow range of breath of their own (`kBassTopOpening`, `kBassTopMargin`), and the reed hardly changes their level, so most of their dynamics are gain.
   No second register hole was needed.
 - **Slurs take the B♭'s small dip of breath,** 25 to 40 %, not 70 to 80, and land sooner: 48 ms (median), from 58. None is missed, onto the top two notes either. Ticks: 1 % of slurs, from 5.
+  Leaps down of an octave or more need 85 % still, unless soft: 1 in 300 stuck too high without. The full test plays each slur at one moment only and caught one of them; twelve moments each showed the rest.
 - **Breath was 6 to 9 dB short at 0.7 to 3 kHz,** where a bass's is strongest. Now within 3 dB or so at mf and ff. Softer than recorded at pp, as on the B♭, by the owner's ear.
+- **Don't run the matching on the B♭ and A again for nothing.** It chases its own small errors: twice as many of their slurs ticked. Their tables are the ones from PR 7.
 - **Starts were measured for the first time.** Low notes at mf take 139 ms from 10 to 90 %, the model's 135. At ff real ones swell for longer (150 to 400 ms) than the model (80 to 110): how that player played, probably.
-- **A faint crackle on soft low notes,** there since PR 7b on all three: the harmonics' drift moved their filters in small steps, and under a strong fundamental each step is a click, 43 dB under the note. They now glide from one to the next.
+- **A faint crackle on soft low notes,** there since PR 7b on all three: the harmonics' drift moved their filters in small steps, and under a strong fundamental each step is a click, 43 dB under the note. They now glide from one to the next,
+  and the air column follows the pitch's drift in steps a third as big (`kLifeRetunes`).
   The test found it on key G2 at pp: jumps of 11 dB above 5 kHz at Wander 200 %, now 1.
 - **Tests:** the bass has lost its exemptions for its top notes, and is held to the tests of stray tones, trills and ticks. Its limits are its own: strays 32 dB under, trills 7 dB (the B♭'s is 6), ringing 1.2 s.
   Reference notes under 70 dB are skipped: they lie on their threshold, and don't repeat.
