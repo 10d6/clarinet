@@ -27,6 +27,10 @@ TITLE = dict(bb="B flat", a="A", bass="Bass")
 LOUD = dict(pp=0., mf=.5, ff=1.)
 HARMONICS = 12
 SHORTER = .75                                # of the research's air columns, 16 ms and 32 for the bass, how much is kept (docs/PLAN.md, PR 2)
+# The bass's reed and air column differ from the research's (docs/PLAN.md, PR 8). There, whenever the reed shuts, as it must for a bright tone, it
+# also rings by itself. Here the lip damps it three times as much, it shuts over a smaller share of the lips' opening, and the column sends back less above 1 kHz.
+REED = dict(bass=dict(damping=1., gradual_closing=.2))
+ABSORBS = dict(bass=.18)                     # ms: -1.1 dB at 0.8 kHz, -5 at 1.3, -17 at 2
 NEAR = 100.                                  # cents: how far from its nominal pitch a note may be and still be that note
 SECONDS, RISE, STEADY = 3., .03, .35         # a reference note's length (soft ones take 2 s to build up without noise), its breath's rise, and how much of its end is measured
 TRACE_STEP = 97                              # every 97th sample (prime, so it doesn't lock to a pitch)
@@ -35,6 +39,14 @@ TRACE_STEP = 97                              # every 97th sample (prime, so it d
 def research(path):
     sys.path.insert(0, os.path.join(path, "tools", "analysis"))
     import clarinet_bore as B, clarinet_reed as R, clarinet_play as C, clarinet_synth as S
+    for k, q in REED.items(): R.REEDS[k]["q"], R.EXTRA[k]["soft"] = q["damping"], q["gradual_closing"]
+    if not hasattr(R, "as_researched"):
+        R.as_researched, done = R.column, {}
+        def column(kind, note, *a):
+            c = R.as_researched(kind, note, *a)
+            if kind in ABSORBS and (kind, note, *a) not in done: done[kind, note, *a] = (absorb(c[0], kind, R.FS), *c[1:])
+            return done.get((kind, note, *a), c)
+        R.column = column
     return B, R, C, S
 
 
@@ -43,12 +55,21 @@ class Exports:
     def __init__(self, path):
         self.data = D = os.path.join(path, "data/woodwind_model"); load = lambda n: json.load(open(os.path.join(D, n)))
         self.index, self.player, self.traces = load("clarinet_tables.json"), load("clarinet_player.json"), load("clarinet_reference.json")
+        self.research = {k: dict(q) for k, q in self.index["reeds"].items()}
+        for k, q in REED.items(): self.index["reeds"][k].update(q)
         x, self.trace = (np.fromfile(os.path.join(D, f"clarinet_{n}.bin"), "<f4") for n in ("tables", "reference"))
         cut = lambda v: x[v[0]:v[0] + v[1]]
         self.air = {(e["instrument"], e["written"]): (cut(e["reflection"]), cut(e["radiation"])) for e in self.index["notes"]}
         self.threshold = {}
         with open(os.path.join(D, "clarinet_thresholds.csv")) as f:
             for r in csv.DictReader(f): self.threshold[r["instrument"], r["written"], float(r["opening_mm"])] = float(r["lowest_breath_pa"] or 0)
+
+
+def absorb(r, kind, fs):
+    """The air column with its echo of high frequencies weakened: smoothed by a kernel that leaves the notes' own pitches nearly alone."""
+    if kind not in ABSORBS: return r
+    w = ABSORBS[kind] * 1e-3 * fs; t = np.arange(-int(np.ceil(4.2 * w)), int(np.ceil(4.2 * w)) + 1); g = 2 * np.exp(-t**2 / (2 * w * w)) - np.exp(-t**2 / (4 * w * w)) / 2**.5
+    x = np.convolve(r, g / g.sum(), "same").astype(float); x[0] = 0; return x / -x.sum()
 
 
 def shorten(r):
@@ -81,10 +102,10 @@ def play(job):
     """One note at pp, mf and ff: set as the research's player does, blown with its plain loop, heard through the exported
     radiation filter. Also checks that the exported air column is what the model gives today."""
     path, kind, n, limits = job; B, R, C, S = research(path); X = Exports(path); r, filt = X.air[kind, n]
-    now = R.column(kind, n)[0]; stale = float(np.abs(now - r).max() / np.abs(r).max())
+    now = R.as_researched(kind, n)[0]; stale = float(np.abs(now - r).max() / np.abs(r).max())
     for h, t in zip(openings(C, kind), limits):                     # so that at() uses the thresholds written here
         q = R.REEDS[kind]; C._TH[kind, n, round(h * 1e3), q["fr"], q["q"]] = t or .75 * q["k"] * h * 1e-3
-    q = X.index["reeds"][kind]; fs = R.FS; rows = []; midi = B.midi(n) + B.SOUND[kind]
+    q = X.index["reeds"][kind]; fs = R.FS; r = absorb(r, kind, fs); rows = []; midi = B.midi(n) + B.SOUND[kind]
     for d, loud in LOUD.items():
         breath, H = map(float, C.at(X.player, n, loud, kind)); N = int(SECONDS * fs)
         p, out = S.plain(r.astype(float), q["zc_pa_s_m3"], q["compliance_m3_pa"], q["slit_width_m"], q["stiffness_pa_per_m"], q["resonance_hz"], q["damping"], q["gradual_closing"],
@@ -99,12 +120,12 @@ def play(job):
 
 def trace(R, S, X, t):
     """One of the research's six reference signals, played through the shorter air column. First as it was, to check that it repeats."""
-    k = t["instrument"]; q = X.index["reeds"][k]; r = X.air[k, t["written"]][0].astype(float); n = t["samples"]; fs = float(R.FS)
-    run = lambda r: S.plain(r, q["zc_pa_s_m3"], q["compliance_m3_pa"], q["slit_width_m"], q["stiffness_pa_per_m"], q["resonance_hz"], q["damping"], q["gradual_closing"],
+    k = t["instrument"]; r = X.air[k, t["written"]][0].astype(float); n = t["samples"]; fs = float(R.FS)
+    run = lambda r, q: S.plain(r, q["zc_pa_s_m3"], q["compliance_m3_pa"], q["slit_width_m"], q["stiffness_pa_per_m"], q["resonance_hz"], q["damping"], q["gradual_closing"],
                             t["breath_pa"] * R.rise(n, t["rise_s"]), np.full(n, t["opening_m"]), fs)[0]
-    was = X.trace[t["offset"]:t["offset"] + n]; apart = np.abs(run(r) - was).max() / np.abs(was).max()
+    was = X.trace[t["offset"]:t["offset"] + n]; apart = np.abs(run(r, X.research[k]) - was).max() / np.abs(was).max()
     if apart > 1e-3: sys.exit(f"the research's reference {k} {t['written']} doesn't repeat ({apart:.1e} apart)")
-    return run(shorten(r))
+    return run(shorten(absorb(r, k, R.FS)), X.index["reeds"][k])
 
 
 def header(B, C, X, notes, limits, commit):
@@ -150,7 +171,7 @@ def filters(B, C, X, notes, commit):
     for k in KINDS:
         rows = []
         for n in notes[k]:
-            m = B.midi(n) + B.SOUND[k]; r, q = X.air[k, n]; o += array(f"{k}{m}r", shorten(r)) + array(f"{k}{m}s", q); rows.append(f"  {{{m}, {'false' if C.low(n) else 'true'}, {k}{m}r, {k}{m}s}},  // written {n}")
+            m = B.midi(n) + B.SOUND[k]; r, q = X.air[k, n]; o += array(f"{k}{m}r", shorten(absorb(r, k, 88200))) + array(f"{k}{m}s", q); rows.append(f"  {{{m}, {'false' if C.low(n) else 'true'}, {k}{m}r, {k}{m}s}},  // written {n}")
         o += [f"const AirColumn kAir{TITLE[k].title().replace(' ', '')}[{len(rows)}] = {{"] + rows + ["};", ""]
     return "\n".join(o + ["}  // namespace clarinet", ""])
 
